@@ -51,6 +51,21 @@ self.addEventListener('notificationclick', e => {
   } else e.waitUntil(openApp(a.o?.length ? a : null));
 });
 
+// The browser replaced this phone's subscription: subscribe again and save it, as the page does on open.
+self.addEventListener('pushsubscriptionchange', e => e.waitUntil((async () => {
+  const token = await get('token');
+  const key = e.oldSubscription?.options?.applicationServerKey;
+  if (!token || !key) return;
+  const sub = e.newSubscription || await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  const h = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+  const me = (await (await fetch('https://api.github.com/user', { headers: h })).json()).login.toLowerCase();
+  const url = `https://api.github.com/repos/${REPO}/contents/.steps/push/${me}.json`;
+  const old = await fetch(url, { headers: h }).then(r => r.ok ? r.json() : null);
+  await fetch(url, { method: 'PUT', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({
+    message: `Stepping stones: questions on ${me}'s phone`,
+    content: btoa(JSON.stringify([sub.toJSON()], null, 1)), ...(old?.sha ? { sha: old.sha } : {}) }) });
+})()));
+
 async function answer(token, a, choice) {
   const r = await fetch(`https://api.github.com/repos/${REPO}/issues/${a.i}/comments`, {
     method: 'POST',
