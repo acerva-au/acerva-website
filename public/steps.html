@@ -554,7 +554,18 @@ async function sendAnswer(id,k){
   try{await gh(`repos/${REPO}/issues/${a.i}/comments`,0,{method:'POST',body:JSON.stringify({body:answerBody(a,a.o[k])})});a.done=true;close();showAsks();loadTasks()}
   catch(err){$('sheet').insertAdjacentHTML('beforeend',`<p>Couldn’t send: ${esc(err.message)}</p>`)}
 }
-loadTasks();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!sel&&token)loadTasks()});
+// Cheap change check: the most recently updated issue, asked with its ETag. GitHub answers 304 when nothing
+// has changed, and a 304 doesn't count against the rate limit; only a change triggers the full reload.
+let etag='',stamp='';
+async function changed(){
+  const r=await fetch(`https://api.github.com/repos/${REPO}/issues?state=all&sort=updated&direction=desc&per_page=1`,{cache:'no-store',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json',...(etag?{'If-None-Match':etag}:{})}}).catch(()=>null);
+  if(!r||r.status===304||!r.ok)return false;
+  etag=r.headers.get('ETag')||'';const [i]=await r.json();const now=i?i.number+'@'+i.updated_at:'';
+  const was=stamp;stamp=now;return !!was&&was!==now;
+}
+async function check(){if(!document.hidden&&!sel&&token&&!loading&&await changed())loadTasks()}
+loadTasks().then(()=>token&&changed());
+document.addEventListener('visibilitychange',check);setInterval(check,60000);
 }
 </script>
 </body>
