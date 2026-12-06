@@ -64,6 +64,10 @@ h1{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:clamp(30px,7vw,
 .due{display:block;font-family:"Atkinson Hyperlegible",sans-serif;font-size:13px;color:var(--blushD);font-weight:700;margin-top:2px;white-space:nowrap}
 .st.ready .glow{transform-origin:50% 50%;animation:breathe 3.2s ease-in-out infinite}
 .st.sel .peb{transform:translateY(-4px)}.st.sel .lbl{font-weight:700;color:var(--ink)}
+@keyframes spin{to{transform:rotate(1turn)}}
+.spin{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:14px;font-weight:700;color:var(--ink);pointer-events:none}
+.spin[hidden]{display:none}
+.spin::before{content:'';width:44px;height:44px;border-radius:50%;border:5px solid var(--blushL);border-top-color:var(--blushD);animation:spin .9s linear infinite}
 @keyframes breathe{0%,100%{opacity:.25;transform:scale(1)}50%{opacity:.6;transform:scale(1.12)}}
 .veil{position:fixed;inset:0;background:rgb(20 30 20/.12);opacity:0;pointer-events:none;transition:opacity .25s}
 .veil.on{opacity:1;pointer-events:auto}
@@ -111,7 +115,8 @@ textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
 .priv{color:var(--soft)}
 .asks{display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 0}
 .asks:empty{display:none}
-.asks button{all:unset;cursor:pointer;padding:10px 18px;border-radius:99px;background:var(--wait);color:var(--ink);font-weight:700;box-shadow:0 2px 0 var(--waitD)}
+.asks p{margin:0;font-size:14px;text-align:center}
+.asks button,.asks a{all:unset;cursor:pointer;padding:10px 18px;border-radius:99px;background:var(--wait);color:var(--ink);font-weight:700;box-shadow:0 2px 0 var(--waitD)}
 .opts{display:flex;flex-direction:column;gap:10px;margin-top:18px}
 .opts .btn{margin:0;justify-content:center}
 .opts .btn.no{background:var(--bg2);color:var(--ink);box-shadow:none}
@@ -147,14 +152,16 @@ textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
 <body>
 <header>
   <h1>Stepping stones</h1>
-  <div class="filt" id="filt" role="group" aria-label="Show" hidden><button data-v="all" aria-pressed="true">All</button><button data-v="wedding" aria-pressed="false">Wedding</button><button data-v="estate" aria-pressed="false">Estate</button><button data-v="other" aria-pressed="false">Other</button></div>
+  <div class="filt" id="filt" role="group" aria-label="Show" hidden><button data-v="all" aria-pressed="true">All</button><button data-v="wedding" aria-pressed="false">Wedding</button><button data-v="other" aria-pressed="false">Other</button></div>
   <ul class="stats" id="stats"></ul>
   <div class="tyf" id="tyf" role="group" aria-label="How"></div>
 </header>
 <div class="asks" id="asks"></div>
+<div class="asks inst"></div>
 <main class="tl" id="tl"><svg id="lines" aria-hidden="true"></svg><div id="grid"></div><div id="stones"></div></main>
 <div class="gate" id="gate" hidden><h2>Stepping stones</h2><button class="btn" id="gbtn">Sign in with GitHub</button>
-<div id="gcode" hidden><p>Enter this code on GitHub</p><div class="code" id="gcodev"></div><a class="btn" id="glink" target="_blank" rel="noopener">Open GitHub</a></div><p id="gmsg"></p></div>
+<div id="gcode" hidden><p>Enter this code on GitHub</p><div class="code" id="gcodev"></div><a class="btn" id="glink" target="_blank" rel="noopener">Open GitHub</a></div><p id="gmsg"></p><div class="asks inst"></div></div>
+<div class="spin" id="spin" hidden>Loading your steps…</div>
 <p class="foot" id="foot"></p>
 <div class="veil" id="veil"></div>
 <aside class="sheet hide" id="sheet" aria-live="polite"></aside>
@@ -165,7 +172,7 @@ let ALLT,TASKS=[]; // filled from GitHub Issues after sign-in
 // Times you can't get much done. Shown as soft bands on the timeline.
 ALLT=TASKS;
 // Wedding, Estate, or Other (business, Christmas, unlabelled). An issue is in its first match.
-const kind=t=>t.wed?'wedding':(t.tags||[]).includes('estate')?'estate':'other';
+const kind=t=>t.wed?'wedding':'other';
 const inView=t=>view==='all'||kind(t)===view;
 let AWAY=[]; // wedding/away.json in the repo, read after sign-in
 // How a task gets done (GitHub labels). Physical is bound by place, phone by time, the rest any time.
@@ -393,6 +400,7 @@ let loading=false;
 async function loadTasks(){
   if(!token)return gate();
   if(loading)return;loading=true;
+  if(!ALLT?.length&&token)$('spin').hidden=false;
   try{
     const [j,away]=await Promise.all([buildTasks(),gh(`repos/${REPO}/contents/wedding/away.json`,1)]);
     if(away?.content){try{AWAY=JSON.parse(decodeURIComponent(escape(atob(away.content.replace(/\s/g,'')))))}catch(_){}}
@@ -403,7 +411,7 @@ async function loadTasks(){
     if(e.signin){try{localStorage.removeItem(TK)}catch(_){}token='';gate()}
     else if(e.status===404)gate('That GitHub account can’t see the wedding issues.');
     else $('foot').textContent='Couldn’t reach GitHub. Pull down to try again.';
-  }finally{loading=false}
+  }finally{loading=false;$('spin').hidden=true}
 }
 // Device flow: GitHub shows a short code; you type it at github.com/login/device, where you're already signed in.
 async function signIn(){
@@ -449,11 +457,28 @@ async function vapidKey(){
 const kvDb=()=>new Promise((res,rej)=>{const q=indexedDB.open('steps',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
 const kvSet=(k,v)=>kvDb().then(d=>new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=res})).catch(()=>{});
 const pushOn=()=>!('PushManager' in window)||(Notification.permission==='granted'&&localStorage.getItem('steps-push')==='1');
+// ---- Install. Chrome offers it through beforeinstallprompt; a browser built into another app (the Claude
+// app's, Gmail's) never does, so on Android the button opens this page in Chrome instead.
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let installEv=null;
+function showInstall(){
+  const set=h=>document.querySelectorAll('.inst').forEach(x=>x.innerHTML=h);if(standalone)return set('');
+  if(installEv)set('<button class="instbtn">Install the app</button>');
+  else if(/Android/i.test(navigator.userAgent))set(`<a href="intent://${location.host}/steps#Intent;scheme=https;package=com.android.chrome;end">Open in Chrome to install</a>`);
+  else if(/iPhone|iPad/i.test(navigator.userAgent))set('<p>To install: open in Safari, tap Share, then Add to Home Screen.</p>');
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;showInstall()});
+addEventListener('appinstalled',()=>{installEv=null;document.querySelectorAll('.inst').forEach(x=>x.innerHTML='<p>Installed. Open Stepping stones from your home screen.</p>')});
+document.addEventListener('click',async e=>{
+  if(!e.target.classList.contains('instbtn')||!installEv)return;
+  installEv.prompt();await installEv.userChoice.catch(()=>{});installEv=null;showInstall();
+});
+showInstall();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/steps-sw.js',{scope:'/steps'}).catch(()=>{});
 async function turnOnPush(){
   const b=$('pushon');if(b)b.textContent='Turning on…';
   try{
-    if(await Notification.requestPermission()!=='granted')throw new Error('Notifications are blocked for this site.');
+    if(await Notification.requestPermission()!=='granted')throw new Error(standalone?'notifications are off for this app. Allow them in the phone’s settings for Stepping stones.':'open the installed app first, then tap this again.');
     const reg=await navigator.serviceWorker.ready;
     const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64u(await vapidKey())});
     const me=await gh('user');const path=`repos/${REPO}/contents/.steps/push/${me.login.toLowerCase()}.json`;
