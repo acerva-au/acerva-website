@@ -111,7 +111,8 @@ textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
 .priv{color:var(--soft)}
 .asks{display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 0}
 .asks:empty{display:none}
-.asks button{all:unset;cursor:pointer;padding:10px 18px;border-radius:99px;background:var(--wait);color:var(--ink);font-weight:700;box-shadow:0 2px 0 var(--waitD)}
+.asks p{margin:0;font-size:14px;text-align:center}
+.asks button,.asks a{all:unset;cursor:pointer;padding:10px 18px;border-radius:99px;background:var(--wait);color:var(--ink);font-weight:700;box-shadow:0 2px 0 var(--waitD)}
 .opts{display:flex;flex-direction:column;gap:10px;margin-top:18px}
 .opts .btn{margin:0;justify-content:center}
 .opts .btn.no{background:var(--bg2);color:var(--ink);box-shadow:none}
@@ -152,9 +153,10 @@ textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
   <div class="tyf" id="tyf" role="group" aria-label="How"></div>
 </header>
 <div class="asks" id="asks"></div>
+<div class="asks inst"></div>
 <main class="tl" id="tl"><svg id="lines" aria-hidden="true"></svg><div id="grid"></div><div id="stones"></div></main>
 <div class="gate" id="gate" hidden><h2>Stepping stones</h2><button class="btn" id="gbtn">Sign in with GitHub</button>
-<div id="gcode" hidden><p>Enter this code on GitHub</p><div class="code" id="gcodev"></div><a class="btn" id="glink" target="_blank" rel="noopener">Open GitHub</a></div><p id="gmsg"></p></div>
+<div id="gcode" hidden><p>Enter this code on GitHub</p><div class="code" id="gcodev"></div><a class="btn" id="glink" target="_blank" rel="noopener">Open GitHub</a></div><p id="gmsg"></p><div class="asks inst"></div></div>
 <p class="foot" id="foot"></p>
 <div class="veil" id="veil"></div>
 <aside class="sheet hide" id="sheet" aria-live="polite"></aside>
@@ -449,11 +451,28 @@ async function vapidKey(){
 const kvDb=()=>new Promise((res,rej)=>{const q=indexedDB.open('steps',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
 const kvSet=(k,v)=>kvDb().then(d=>new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=res})).catch(()=>{});
 const pushOn=()=>!('PushManager' in window)||(Notification.permission==='granted'&&localStorage.getItem('steps-push')==='1');
+// ---- Install. Chrome offers it through beforeinstallprompt; a browser built into another app (the Claude
+// app's, Gmail's) never does, so on Android the button opens this page in Chrome instead.
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let installEv=null;
+function showInstall(){
+  const set=h=>document.querySelectorAll('.inst').forEach(x=>x.innerHTML=h);if(standalone)return set('');
+  if(installEv)set('<button class="instbtn">Install the app</button>');
+  else if(/Android/i.test(navigator.userAgent))set(`<a href="intent://${location.host}/steps#Intent;scheme=https;package=com.android.chrome;end">Open in Chrome to install</a>`);
+  else if(/iPhone|iPad/i.test(navigator.userAgent))set('<p>To install: open in Safari, tap Share, then Add to Home Screen.</p>');
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;showInstall()});
+addEventListener('appinstalled',()=>{installEv=null;document.querySelectorAll('.inst').forEach(x=>x.innerHTML='<p>Installed. Open Stepping stones from your home screen.</p>')});
+document.addEventListener('click',async e=>{
+  if(!e.target.classList.contains('instbtn')||!installEv)return;
+  installEv.prompt();await installEv.userChoice.catch(()=>{});installEv=null;showInstall();
+});
+showInstall();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/steps-sw.js',{scope:'/steps'}).catch(()=>{});
 async function turnOnPush(){
   const b=$('pushon');if(b)b.textContent='Turning on…';
   try{
-    if(await Notification.requestPermission()!=='granted')throw new Error('Notifications are blocked for this site.');
+    if(await Notification.requestPermission()!=='granted')throw new Error(standalone?'notifications are off for this app. Allow them in the phone’s settings for Stepping stones.':'open the installed app first, then tap this again.');
     const reg=await navigator.serviceWorker.ready;
     const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64u(await vapidKey())});
     const me=await gh('user');const path=`repos/${REPO}/contents/.steps/push/${me.login.toLowerCase()}.json`;
