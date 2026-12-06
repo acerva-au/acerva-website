@@ -528,6 +528,7 @@ const foot=()=>$('foot').innerHTML='Live from GitHub Issues. <button id="signout
 // The saved flag can outlive the subscription (site data cleared, permission reset): check the real one.
 navigator.serviceWorker?.ready.then(r=>r.pushManager?.getSubscription()).then(sub=>{
   if(!sub&&localStorage.getItem('steps-push')==='1'){localStorage.removeItem('steps-push');if($('signout'))foot()}
+  else if(sub&&localStorage.getItem('steps-push')==='1'&&localStorage.getItem('steps-sub')!==sub.endpoint)return loaded.then(()=>token&&ME&&saveSub(sub));
 }).catch(()=>{});
 // Shown by this phone itself, so it tests only whether the phone lets Stepping stones notifications through.
 document.addEventListener('click',async e=>{
@@ -539,17 +540,22 @@ document.addEventListener('click',async e=>{
     e.target.textContent='Sent. Nothing showed? Check the phone’s notification settings';
   }catch(_){e.target.textContent='Notifications are off for this app in the phone’s settings'}
 });
+// Each person's file holds the one subscription of the phone they last turned questions on from. A browser can
+// replace a subscription without telling anyone; the old one then answers 410, so the file is re-saved on open.
+async function saveSub(sub){
+  const path=`repos/${REPO}/contents/.steps/push/${ME}.json`,old=await gh(path,1);
+  const cur=old?.content?JSON.parse(decodeURIComponent(escape(atob(old.content.replace(/\s/g,''))))):[];
+  if(!(cur.length===1&&cur[0].endpoint===sub.endpoint))
+    await gh(path,0,{method:'PUT',body:JSON.stringify({message:`Stepping stones: questions on ${ME}'s phone`,content:btoa(unescape(encodeURIComponent(JSON.stringify([sub.toJSON()],null,1)))),...(old?.sha?{sha:old.sha}:{})})});
+  localStorage.setItem('steps-sub',sub.endpoint);
+}
 async function turnOnPush(){
   const b=$('pushon');if(b)b.textContent='Turning on…';
   try{
     if(await Notification.requestPermission()!=='granted')throw new Error(standalone?'notifications are off for this app. Allow them in the phone’s settings for Stepping stones.':'open the installed app first, then tap this again.');
     const reg=await navigator.serviceWorker.ready;
     const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64u(await vapidKey())});
-    const me=await gh('user');const path=`repos/${REPO}/contents/.steps/push/${me.login.toLowerCase()}.json`;
-    const old=await gh(path,1);
-    const subs=old?.content?JSON.parse(decodeURIComponent(escape(atob(old.content.replace(/\s/g,''))))):[];
-    const list=[...subs.filter(x=>x.endpoint!==sub.endpoint),sub.toJSON()];
-    await gh(path,0,{method:'PUT',body:JSON.stringify({message:`Stepping stones: questions on ${me.login}'s phone`,content:btoa(unescape(encodeURIComponent(JSON.stringify(list,null,1)))),...(old?.sha?{sha:old.sha}:{})})});
+    await saveSub(sub);
     localStorage.setItem('steps-push','1');await kvSet('token',token);
     foot();
   }catch(err){if(b)b.textContent='Couldn’t turn on: '+err.message}
@@ -593,7 +599,7 @@ async function update(){
   }catch(_){}finally{loading=false}
 }
 async function check(){if(!document.hidden&&token&&!loading&&ALLT?.length&&await changed())update()}
-loadTasks().then(()=>token&&changed());
+const loaded=loadTasks();loaded.then(()=>token&&changed());
 document.addEventListener('visibilitychange',check);setInterval(check,60000);
 }
 </script>
