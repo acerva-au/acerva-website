@@ -140,7 +140,7 @@ textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
 <body>
 <header>
   <h1>Stepping stones</h1>
-  <div class="filt" id="filt" role="group" aria-label="Show" hidden><button data-v="all" aria-pressed="true">All</button><button data-v="wedding" aria-pressed="false">Wedding</button><button data-v="estate" aria-pressed="false">Estate</button></div>
+  <div class="filt" id="filt" role="group" aria-label="Show" hidden><button data-v="all" aria-pressed="true">All</button><button data-v="wedding" aria-pressed="false">Wedding</button><button data-v="estate" aria-pressed="false">Estate</button><button data-v="other" aria-pressed="false">Other</button></div>
   <ul class="stats" id="stats"></ul>
   <div class="tyf" id="tyf" role="group" aria-label="How"></div>
 </header>
@@ -156,7 +156,9 @@ textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
 let ALLT,TASKS=[]; // filled from GitHub Issues after sign-in
 // Times you can't get much done. Shown as soft bands on the timeline.
 ALLT=TASKS;
-const inView=t=>view==='all'||((t.tags||[]).includes('estate')?view==='estate':view==='wedding');
+// Wedding, Estate, or Other (business, Christmas, unlabelled). An issue is in its first match.
+const kind=t=>t.wed?'wedding':(t.tags||[]).includes('estate')?'estate':'other';
+const inView=t=>view==='all'||kind(t)===view;
 let AWAY=[]; // wedding/away.json in the repo, read after sign-in
 // How a task gets done (GitHub labels). Physical is bound by place, phone by time, the rest any time.
 const TYPES={
@@ -230,7 +232,7 @@ function pebble(t,s){
 let AT={},crit=new Set(),view='all',showDone=false;
 function render(){
   TASKS=ALLT.filter(inView);const ids=new Set(TASKS.map(t=>t.id));TASKS=TASKS.map(t=>({...t,needs:(t.needs||[]).filter(i=>ids.has(i))}));
-  $('filt').hidden=!ALLT.some(t=>(t.tags||[]).includes('estate'));
+  $('filt').hidden=new Set(ALLT.map(kind)).size<2;
   const present=Object.keys(TYPES).filter(k=>ALLT.some(t=>!isDone(t)&&typesOf(t).includes(k)));
   $('tyf').innerHTML=`<button data-now aria-pressed="${nowOnly}">Can do now</button>`+(present.length?'<span class="lead">Show only</span>':'')+present.map(k=>`<button data-ty="${k}" aria-pressed="${tview===k}">${tIcon(k)}${TYPES[k][0]}</button>`).join('');
   const {at,end}=schedule();AT=at;
@@ -276,7 +278,8 @@ function render(){
   $('stones').innerHTML=TASKS.filter(t=>pos[t.id]).map(t=>{const s=status(t),p=pos[t.id];
     return `<button class="st ${s}${p.k?' lane-'+p.k:''}${t.ms?' ms':''}${crit.has(t.id)?' crit':''}${sel===t.id?' sel':''}${(tview&&!isDone(t)&&!typesOf(t).includes(tview))||(nowOnly&&!isDone(t)&&(s!=='ready'||(BH(t)&&!openNow())))?' dimty':''}" data-id="${esc(t.id)}" style="left:${p.x-p.w/2}px;top:${p.y}px;width:${p.w}px" aria-label="${esc(t.t)}: ${s}">
       ${pebble(t,s)}<span class="lbl"><span class="tt">${esc(t.t)}${t.c?.length?`<span class="cb" aria-label="${t.c.length} comments"> ${t.c.length}</span>`:''}</span>${t.due?`<span class="due">${esc(t.due)}</span>`:''}</span></button>`}).join('');
-  const n={days:Math.round((Math.max(...TASKS.filter(t=>t.ms&&t.date).map(t=>day(t.date)),today)-today)/DAY),done:allDone.length,open:TASKS.length-allDone.length};
+  const fin=TASKS.some(t=>t.ms&&t.date)?TASKS.filter(t=>t.ms&&t.date):TASKS.filter(t=>t.date&&!isDone(t));
+  const n={days:Math.round((Math.max(...fin.map(t=>day(t.date)),today)-today)/DAY),done:allDone.length,open:TASKS.length-allDone.length};
   $('stats').innerHTML=`<li><i class="dot d-days"></i><b>${n.days}</b> days</li><li><i class="dot d-ready"></i><b>${n.open}</b> stepping stones</li><li><i class="dot d-done"></i><b>${n.done}</b> done</li>`;
   lastW=W;draw();
 }
@@ -334,7 +337,7 @@ render();
 // wedding repo's issues straight from GitHub with that person's token. GitHub itself decides who can
 // see them: anyone who isn't a collaborator on the repo gets nothing. Read-only.
 const REPO='acerva-au/a-well-registered-life',TK='steps-gh',NAMES={'acerva-a':'GG','a22972781-lgtm':'Cheryl'};
-const TARGET_FIELD_ID=44641198,KEEP=['wedding','estate'];
+const TARGET_FIELD_ID=44641198;
 let token='',LIVE=false;try{token=localStorage.getItem(TK)||''}catch(e){}
 async function gh(path,optional){
   const r=await fetch('https://api.github.com/'+path,{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
@@ -346,10 +349,10 @@ const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','De
 function fmtDue(s){s=s.trim();let m=s.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)$/);
   if(m){const d=new Date(Date.UTC(+m[1],m[2]-1,+m[3]));return `${DOW[d.getUTCDay()]} ${+m[3]} ${MON[m[2]-1]}, ${m[4]}`}
   m=s.match(/^(\d{4})-(\d\d)-(\d\d)$/);return m?`${+m[3]} ${MON[m[2]-1]}`:s}
-// Same output as issues_to_tasks.py --with-private, the format agreed with Monica.
+// The format agreed with Monica (as issues_to_tasks.py), for every issue, private ones in full.
 async function buildTasks(){
   let all=[];for(let p=1;;p++){const b=await gh(`repos/${REPO}/issues?state=all&per_page=100&page=${p}`);all=all.concat(b.filter(i=>!i.pull_request));if(b.length<100)break}
-  const mine=all.filter(i=>i.labels.some(l=>KEEP.includes(l.name.toLowerCase())));
+  const mine=all; // every issue: the page is behind sign-in, so nothing is filtered out
   return Promise.all(mine.map(async i=>{
     const body=i.body||'',labels=new Set(i.labels.map(l=>l.name.toLowerCase()));
     const needs=((await gh(`repos/${REPO}/issues/${i.number}/dependencies/blocked_by`,1))||[]).map(d=>String(d.number));
@@ -360,10 +363,9 @@ async function buildTasks(){
     const fv=(i.issue_field_values||[]).find(v=>v.issue_field_id===TARGET_FIELD_ID&&v.value);if(fv){t.date=String(fv.value).slice(0,10);t.due=fmtDue(t.date)}
     if(i.state==='closed'){const dd=body.match(/^\s*Done:\s*(\d{4}-\d\d-\d\d)/im);t.doneDate=dd?dd[1]:(i.closed_at||'').slice(0,10)}
     const tags=[...labels].filter(l=>!['milestone','private','wedding'].includes(l)).sort();if(tags.length)t.tags=tags;
-    if(labels.has('milestone'))t.ms=1;
+    if(labels.has('milestone'))t.ms=1;if(labels.has('wedding'))t.wed=1;
     if(i.assignees?.length){const a=i.assignees[0].login;t.who=NAMES[a.toLowerCase()]||a}
-    if(labels.has('private')){t.priv=1;return t}
-    const nx=body.match(/^\s*Next:\s*(.+)$/im);if(nx)t.next=nx[1].trim();
+        const nx=body.match(/^\s*Next:\s*(.+)$/im);if(nx)t.next=nx[1].trim();
     const st=[...body.matchAll(/^\s*[-*] \[( |x)\] (.+)$/gm)].map(([,x,s])=>({t:s.replace(/[*_`]/g,'').trim(),...(x==='x'?{d:1}:{})}));if(st.length)t.steps=st.slice(0,12);
     const note=body.split(/\n\s*\n/).map(p=>p.trim()).find(p=>p&&!/^\s*(Needs|Due|Done|Next|Source):|^Target date is a guess|^- \[/i.test(p));
     if(note)t.n=note.length<=200?note:note.slice(0,200).replace(/\s+\S*$/,'')+'…';
