@@ -1,0 +1,67 @@
+// Stepping stones service worker: makes /steps installable and shows questions pushed from GitHub.
+// An issue comment starting "/ask" (a question) or "/tell" (news) is pushed here by the wedding repo's Ask workflow.
+// Answering posts an issue comment with the signed-in person's GitHub token, kept in IndexedDB
+// because a service worker can't read localStorage.
+const REPO = 'acerva-au/a-well-registered-life';
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// A fetch handler is what lets Chrome offer "Install app". Pages go to the network as normal.
+self.addEventListener('fetch', () => {});
+
+function db() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('steps', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function get(key) {
+  const d = await db();
+  return new Promise(res => { const q = d.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+}
+
+self.addEventListener('push', e => {
+  let a = {};
+  try { a = e.data.json(); } catch (_) { return; }
+  // Android shows at most two buttons; tapping the notification itself opens every option.
+  e.waitUntil(self.registration.showNotification(a.q, {
+    body: a.t ? `#${a.i} ${a.t}` : '',
+    tag: 'ask-' + a.c,
+    icon: '/steps-icon-192.png',
+    badge: '/steps-icon-192.png',
+    data: a,
+    actions: (a.o || []).slice(0, 2).map((o, k) => ({ action: 'o' + k, title: o })),
+  }));
+});
+
+
+self.addEventListener('notificationclick', e => {
+  const a = e.notification.data || {};
+  e.notification.close();
+  const k = /^o(\d)$/.exec(e.action || '');
+  if (k) {
+    e.waitUntil((async () => {
+      const token = await get('token');
+      if (token && await answer(token, a, a.o[+k[1]])) return;
+      await openApp(a); // no token or GitHub said no: answer in the app instead
+    })());
+  } else e.waitUntil(openApp(a.o?.length ? a : null));
+});
+
+async function answer(token, a, choice) {
+  const r = await fetch(`https://api.github.com/repos/${REPO}/issues/${a.i}/comments`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: `**Answer:** ${choice}\n\n<sub>To “${a.q}” · ask ${a.c}</sub>` }),
+  });
+  return r.ok;
+}
+
+async function openApp(a) {
+  const url = a ? `/steps?ask=${a.i}-${a.c}` : '/steps';
+  const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find(c => new URL(c.url).pathname === '/steps');
+  if (open) { await open.focus(); return open.navigate(url); }
+  return self.clients.openWindow(url);
+}
