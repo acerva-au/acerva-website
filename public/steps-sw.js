@@ -3,9 +3,10 @@
 // Answering posts an issue comment with the signed-in person's GitHub token, kept in IndexedDB
 // because a service worker can't read localStorage.
 const REPO = 'acerva-au/a-well-registered-life';
+const VERSION = 14; // bump with steps.html
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(Promise.all([self.clients.claim(), put('swv', VERSION)])));
 // A fetch handler is what lets Chrome offer "Install app". Pages go to the network as normal.
 self.addEventListener('fetch', () => {});
 
