@@ -152,6 +152,7 @@ textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
 .btn.undo{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--stoneE)}
 .btn:active{translate:0 2px}
 .btn:focus-visible,.chip:focus-visible,.x:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.ver{text-align:center;font-size:9px;color:var(--soft);opacity:.6;margin:-30px 0 12px}
 .foot{text-align:center;font-size:13px;color:var(--soft);margin:0 0 40px}
 #foot:has(+.inst:not(:empty)){margin-bottom:0}
 .gate .inst{position:absolute;bottom:16px;margin:0}
@@ -173,6 +174,7 @@ textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
 <div class="spin" id="spin" hidden>Loading your steps…</div>
 <p class="foot" id="foot"></p>
 <p class="foot inst"></p>
+<p class="ver" id="ver"></p>
 <div class="veil" id="veil"></div>
 <aside class="sheet hide" id="sheet" aria-live="polite"></aside>
 <script>
@@ -528,9 +530,13 @@ document.addEventListener('click',async e=>{
 });
 showInstall();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/steps-sw.js',{scope:'/steps'}).catch(()=>{});
+// Bump with every change, here and in steps-sw.js: the bottom line shows which version this phone runs.
+const VERSION=14;
 const foot=()=>$('foot').innerHTML='Live from GitHub Issues. <button id="signout">Sign out</button> · '+(pushOn()?'<button id="pushtest">Test a notification</button>':'<button id="pushon">Get questions on this phone</button>');
 const kvGet=k=>kvDb().then(d=>new Promise(res=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})).catch(()=>null);
 // Last push this phone received and showed, from the service worker; shown under the footer while pushes are being tried out.
+async function showVer(){$('ver').textContent=`v${VERSION} · notifications v${await kvGet('swv')??'?'}`}
+showVer();navigator.serviceWorker?.addEventListener('controllerchange',()=>setTimeout(showVer,500));document.addEventListener('visibilitychange',()=>{if(!document.hidden)showVer()});
 async function pushSeen(){
   const [r,sh]=await Promise.all([kvGet('lastPush'),kvGet('lastShown')]);if(!$('signout')||!pushOn())return;
   const t=x=>typeof x==='number'?new Date(x).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}):x;
