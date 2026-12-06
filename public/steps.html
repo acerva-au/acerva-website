@@ -145,6 +145,8 @@ textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
 .btn:active{translate:0 2px}
 .btn:focus-visible,.chip:focus-visible,.x:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .foot{text-align:center;font-size:13px;color:var(--soft);margin:0 0 40px}
+#foot:has(+.inst:not(:empty)){margin-bottom:0}
+.gate .inst{position:absolute;bottom:16px;margin:0}
 
 @media (prefers-reduced-motion:reduce){.st.ready .glow{animation:none;opacity:.4}.peb,.sheet,.veil{transition:none}}
 </style>
@@ -157,12 +159,12 @@ textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
   <div class="tyf" id="tyf" role="group" aria-label="How"></div>
 </header>
 <div class="asks" id="asks"></div>
-<div class="asks inst"></div>
 <main class="tl" id="tl"><svg id="lines" aria-hidden="true"></svg><div id="grid"></div><div id="stones"></div></main>
 <div class="gate" id="gate" hidden><h2>Stepping stones</h2><button class="btn" id="gbtn">Sign in with GitHub</button>
-<div id="gcode" hidden><p>Enter this code on GitHub</p><div class="code" id="gcodev"></div><a class="btn" id="glink" target="_blank" rel="noopener">Open GitHub</a></div><p id="gmsg"></p><div class="asks inst"></div></div>
+<div id="gcode" hidden><p>Enter this code on GitHub</p><div class="code" id="gcodev"></div><a class="btn" id="glink" target="_blank" rel="noopener">Open GitHub</a></div><p id="gmsg"></p><p class="foot inst"></p></div>
 <div class="spin" id="spin" hidden>Loading your steps…</div>
 <p class="foot" id="foot"></p>
+<p class="foot inst"></p>
 <div class="veil" id="veil"></div>
 <aside class="sheet hide" id="sheet" aria-live="polite"></aside>
 <script>
@@ -458,18 +460,21 @@ const kvDb=()=>new Promise((res,rej)=>{const q=indexedDB.open('steps',1);q.onupg
 const kvSet=(k,v)=>kvDb().then(d=>new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=res})).catch(()=>{});
 const pushOn=()=>!('PushManager' in window)||(Notification.permission==='granted'&&localStorage.getItem('steps-push')==='1');
 // ---- Install. Chrome offers it through beforeinstallprompt; a browser built into another app (the Claude
-// app's, Gmail's) never does, so on Android the button opens this page in Chrome instead.
+// app's, Gmail's) never does, so on Android the link opens this page in Chrome instead.
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 let installEv=null;
 function showInstall(){
   const set=h=>document.querySelectorAll('.inst').forEach(x=>x.innerHTML=h);if(standalone)return set('');
-  if(installEv)set('<button class="instbtn">Install the app</button>');
-  else if(/Android/i.test(navigator.userAgent))set(`<a href="intent://${location.host}/steps#Intent;scheme=https;package=com.android.chrome;end">Open in Chrome to install</a>`);
-  else if(/iPhone|iPad/i.test(navigator.userAgent))set('<p>To install: open in Safari, tap Share, then Add to Home Screen.</p>');
+  const ua=navigator.userAgent;
+  if(installEv)set('<button class="instbtn">Install app</button>');
+  else if(/Android/i.test(ua))set(`<a href="intent://${location.host}/steps#Intent;scheme=https;package=com.android.chrome;end">Install app</a>`);
+  else if(/iPhone|iPad/i.test(ua))set('<button class="instios">Install app</button>');
+  else set('');
 }
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;showInstall()});
-addEventListener('appinstalled',()=>{installEv=null;document.querySelectorAll('.inst').forEach(x=>x.innerHTML='<p>Installed. Open Stepping stones from your home screen.</p>')});
+addEventListener('appinstalled',()=>{installEv=null;document.querySelectorAll('.inst').forEach(x=>x.textContent='Installed. Open it from your home screen.')});
 document.addEventListener('click',async e=>{
+  if(e.target.classList.contains('instios'))e.target.parentElement.textContent='In Safari, tap Share, then Add to Home Screen.';
   if(!e.target.classList.contains('instbtn')||!installEv)return;
   installEv.prompt();await installEv.userChoice.catch(()=>{});installEv=null;showInstall();
 });
