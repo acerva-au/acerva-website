@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Stepping stones, a static page in public/.
+  async rewrites() {
+    return [{ source: "/steps", destination: "/steps.html" }];
+  },
 };
 
 export default nextConfig;

@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stepping stones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: few words, warm, unhurried
+   IDEA: a garden path of stepping stones, laid down a calendar from today to the wedding at Como House
+   PICTURE: pebbles placed to scale by date; done stones behind you above Today
+   COLOUR and TYPE: sage lawn, blush for ready, plum ink; Shrikhand + Atkinson Hyperlegible
+   LAYOUT: title and three numbers, then the timeline with weeks down the left, sheet slides up on tap */
+:root{color-scheme:light dark;
+  --bg:light-dark(#edf3e8,#141c17);--bg2:light-dark(#e2ecdc,#19231c);
+  --ink:light-dark(#2f2236,#f1e9f2);--soft:light-dark(#6d6274,#b3a8b8);
+  --sage:light-dark(#86ae92,#6f9a7c);--sageD:light-dark(#4d7a5b,#a9d0b4);--sageL:light-dark(#b7d3bf,#8fbc9c);
+  --blush:light-dark(#f3b3c0,#d98a9b);--blushL:light-dark(#fbd9e0,#f0b0be);--blushD:light-dark(#c24f6a,#ffc6d1);
+  --stone:light-dark(#fbfbf6,#2a362e);--stoneL:light-dark(#ffffff,#36443a);--stoneE:light-dark(#d4dccd,#46564a);
+  --wait:light-dark(#f7e7a8,#8a7536);--waitL:light-dark(#fdf4d2,#a89252);--waitD:light-dark(#b8902c,#f2d98a);
+  --trail:light-dark(#c3d3bf,#3b4d41);--card:light-dark(#ffffff,#1e2820);--shadow:light-dark(rgb(60 90 60/.18),rgb(0 0 0/.45));
+  --grid:light-dark(rgb(77 122 91/.14),rgb(169 208 180/.1));--away:light-dark(rgb(194 79 106/.06),rgb(255 198 209/.05))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip;
+  background:radial-gradient(1200px 500px at 50% -10%,var(--bg2),transparent 70%),var(--bg)}
+header{max-width:900px;margin:auto;padding:clamp(18px,3vw,36px) 16px 0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px}
+h1{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:clamp(30px,7vw,44px);line-height:1.05;margin:0}
+.stats{display:flex;gap:4px 14px;flex-wrap:wrap;justify-content:center;margin:0;padding:0;list-style:none}
+.stats li{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--soft)}
+.stats b{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:20px;color:var(--ink);line-height:1}
+.dot{width:16px!important;height:13px!important}
+.dot{width:22px;height:18px;border-radius:52% 48% 46% 54%/60% 56% 44% 40%;flex:none}
+.d-done{background:var(--sage)}.d-ready{background:var(--blush);box-shadow:0 0 0 2px var(--blushD) inset}.d-days{background:var(--stone);box-shadow:0 0 0 2px var(--stoneE) inset}
+.tl{position:relative;max-width:1500px;margin:28px auto 0;padding:0 max(3vw,8px)}
+.tl>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.wk{position:absolute;left:0;right:0;height:0;border-top:1px dashed var(--grid)}
+.wk span{position:absolute;left:max(3vw,8px);top:-10px;font-size:13px;color:var(--soft);background:var(--bg);padding-right:6px;white-space:nowrap}
+.wk.mo span{font-weight:700;color:var(--ink)}
+.now{position:absolute;left:0;right:0;border-top:2px solid var(--blushD)}
+.now span{position:absolute;left:max(3vw,8px);top:-14px;font-size:14px;font-weight:700;color:#fff;background:var(--blushD);border-radius:99px;padding:2px 12px}
+.away{position:absolute;left:0;right:0;background:var(--away)}
+.away span{position:absolute;right:2px;top:8px;font-size:12px;color:var(--blushD);writing-mode:vertical-rl;white-space:nowrap}
+.behind{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;align-items:center;gap:8px;font-size:14px;color:var(--soft);z-index:1}
+.behind button{all:unset;cursor:pointer;min-height:36px;padding:0 14px;border-radius:99px;background:var(--card);box-shadow:0 2px 0 var(--stoneE);color:var(--ink);font-size:14px}
+.behind button:focus-visible{outline:3px solid var(--blushD)}
+.hint .st.done{opacity:.55}
+.st{all:unset;box-sizing:border-box;position:absolute;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:15px;line-height:1.3;-webkit-tap-highlight-color:transparent}
+.peb{position:relative;width:70px;height:54px;display:grid;place-items:center;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.peb>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.peb .ic{position:relative;width:22px;height:22px}
+@media(max-width:700px){.lane-l,.lane-r{flex-direction:row;text-align:left;gap:8px;font-size:14px;line-height:1.25}.lane-l{flex-direction:row-reverse;text-align:right}.lane-l .peb,.lane-r .peb{width:46px;height:36px;flex:none}.lane-c .peb{width:58px;height:46px}.lane-c.ms .peb{width:70px;height:54px}.st.ms .lbl{font-size:16px}.lane-c{font-size:14px}.st:not(.done):hover .peb{transform:none}.st.done .peb{width:42px;height:33px}.st.done .ic{width:16px;height:16px}.st.done{font-size:12px;gap:4px}.st.done .lbl .tt{-webkit-line-clamp:2}.wk span{font-size:12px}}
+.st:hover .peb,.st:focus-visible .peb{transform:translateY(-4px) rotate(-4deg)}
+.st:focus-visible{outline:none}.st:focus-visible .lbl{outline:3px solid var(--blushD);outline-offset:4px;border-radius:6px}
+.lbl{max-width:100%;text-wrap:balance}
+.lbl .tt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.st.done .lbl,.st.later .lbl{color:var(--soft)}
+.st.ms .peb{width:96px;height:74px}.st.ms .lbl{font-family:Shrikhand,Georgia,serif;font-size:19px;color:var(--ink)}
+.st.ms .ic{width:28px;height:28px}
+.due{display:block;font-family:"Atkinson Hyperlegible",sans-serif;font-size:13px;color:var(--blushD);font-weight:700;margin-top:2px;white-space:nowrap}
+.st.ready .glow{transform-origin:50% 50%;animation:breathe 3.2s ease-in-out infinite}
+.st.sel .peb{transform:translateY(-4px)}.st.sel .lbl{font-weight:700;color:var(--ink)}
+@keyframes breathe{0%,100%{opacity:.25;transform:scale(1)}50%{opacity:.6;transform:scale(1.12)}}
+.veil{position:fixed;inset:0;background:rgb(20 30 20/.12);opacity:0;pointer-events:none;transition:opacity .25s}
+.veil.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:50%;bottom:0;translate:-50% 0;width:min(520px,100%);max-height:80vh;overflow:auto;background:var(--card);border-radius:26px 26px 0 0;box-shadow:0 -12px 40px var(--shadow);padding:10px 24px 26px;transition:translate .3s cubic-bezier(.2,.9,.3,1);z-index:10}
+.sheet.hide{translate:-50% 110%;visibility:hidden;transition:translate .3s,visibility 0s .3s}
+.grab{width:44px;height:5px;border-radius:99px;background:var(--stoneE);margin:0 auto 14px}
+.top{display:flex;align-items:start;gap:12px}
+.sheet h2{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:28px;line-height:1.1;margin:0;flex:1;text-wrap:balance}
+.x{all:unset;cursor:pointer;width:44px;height:44px;margin:-6px -10px 0 0;border-radius:50%;display:grid;place-items:center;font-size:26px;color:var(--soft);flex:none}
+.x:hover{background:var(--bg)}
+.pill{display:inline-block;font-size:14px;font-weight:700;border-radius:99px;padding:2px 12px;margin:10px 8px 0 0}
+.p-done{background:color-mix(in srgb,var(--sage) 30%,transparent);color:var(--sageD)}
+.p-ready{background:var(--blushL);color:#8a2f45}
+.p-wait{background:var(--waitL);color:light-dark(#6b5414,#2f2236)}
+.st.wait .tys{color:light-dark(#6b5414,#2f2236)}
+.p-later,.p-who{background:var(--bg);color:var(--soft)}
+.p-crit{background:var(--blushD);color:light-dark(#fff,#2f2236)}
+.st.crit .lbl{color:var(--ink);font-weight:700}
+.filt{display:flex;gap:6px;margin:0;padding:4px;border-radius:99px;background:var(--card);box-shadow:0 2px 0 var(--stoneE)}
+.filt[hidden]{display:none}
+.filt button{all:unset;cursor:pointer;min-height:36px;padding:0 14px;border-radius:99px;font-size:15px;color:var(--soft)}
+.filt button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.filt button:focus-visible{outline:3px solid var(--blushD)}
+.p-due{background:transparent;color:var(--blushD);padding-left:0}
+.sheet p{margin:12px 0 0}
+.lab{font-size:14px;color:var(--soft);margin:16px 0 6px}
+.todo{margin:14px 0 6px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--blush) 26%,transparent);font-size:17px;line-height:1.35}
+.todo .lab{margin:0 0 2px}
+.steps{list-style:none;margin:6px 0 0;padding:0;font-size:15px;line-height:1.35}
+.steps li{position:relative;padding:5px 0 5px 26px}
+.steps li::before{content:'';position:absolute;left:2px;top:8px;width:13px;height:13px;border:2px solid var(--soft);border-radius:4px}
+.steps li.d{color:var(--soft);text-decoration:line-through}
+.steps li.d::before{content:'✓';border-color:transparent;font-size:14px;line-height:13px;text-decoration:none;color:var(--soft)}
+.steps li.nx{font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{all:unset;cursor:pointer;font-size:14px;padding:6px 12px;border-radius:99px;background:var(--bg)}
+.chip.d{background:color-mix(in srgb,var(--sage) 28%,transparent)}
+.chip:hover{background:var(--bg2)}
+.btn{all:unset;cursor:pointer;margin-top:20px;min-height:48px;padding:0 26px;display:inline-flex;align-items:center;border-radius:99px;font-weight:700;background:var(--blushD);color:#fff;box-shadow:0 3px 0 color-mix(in srgb,var(--blushD) 60%,#000)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}.acts:empty{display:none}
+.cmts{display:grid;gap:8px;font-size:15px}.cmts p{margin:0;padding:8px 12px;border-radius:14px;background:var(--bg)}.cmts b{display:block;font-size:13px;color:var(--soft)}
+textarea{width:100%;margin-top:10px;font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--stoneE);border-radius:14px;padding:10px 12px;resize:vertical}
+textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
+.foot a,.foot button{color:inherit;font:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;padding:6px}
+.priv{color:var(--soft)}
+.gate{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--bg);text-align:center;padding:24px}
+.gate[hidden],.gate [hidden]{display:none!important}
+.gate h2{font-family:Shrikhand,serif;font-size:40px;margin:0}
+.gate p{color:var(--soft);margin:0;min-height:1.2em}
+.gate .code{font:700 34px/1 ui-monospace,monospace;letter-spacing:.12em;margin:10px 0 4px;user-select:all}
+.foot button{all:unset;cursor:pointer;text-decoration:underline}
+.cb{display:inline-block;min-width:18px;padding:0 5px;margin-left:2px;border-radius:9px 9px 9px 2px;background:var(--blushD);color:light-dark(#fff,#2f2236);font-size:11px;font-weight:700;line-height:16px;text-align:center;vertical-align:2px}
+.tys{position:relative;display:flex;gap:2px}.ty{width:17px;height:17px}
+.st.ready .tys{color:#7a2a3f}.st.later .tys{color:var(--soft)}
+.lane-l .ty,.lane-r .ty{width:14px;height:14px}
+.tyf{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.tyf:empty{display:none}
+.tyf button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 11px;border-radius:99px;background:color-mix(in srgb,var(--sage) 16%,transparent);font-size:14px;color:var(--ink)}
+.tyf .lead{font-size:13px;color:var(--soft);align-self:center;margin-right:2px}
+.tyf button .ty{width:16px;height:16px}
+.tyf button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+.tyf button:focus-visible{outline:3px solid var(--blushD)}
+.p-ty{background:var(--bg);color:var(--ink);display:inline-flex;align-items:center;gap:5px}.p-ty .ty{width:14px;height:14px}
+.p-warn{background:var(--blushL);color:#8a2f45}
+.st.dimty{opacity:.18;pointer-events:none}
+.btn.gh{text-decoration:none;background:var(--ink);color:var(--bg);box-shadow:none}
+.btn.undo{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--stoneE)}
+.btn:active{translate:0 2px}
+.btn:focus-visible,.chip:focus-visible,.x:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.foot{text-align:center;font-size:13px;color:var(--soft);margin:0 0 40px}
+
+@media (prefers-reduced-motion:reduce){.st.ready .glow{animation:none;opacity:.4}.peb,.sheet,.veil{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Stepping stones</h1>
+  <div class="filt" id="filt" role="group" aria-label="Show" hidden><button data-v="all" aria-pressed="true">All</button><button data-v="wedding" aria-pressed="false">Wedding</button><button data-v="estate" aria-pressed="false">Estate</button></div>
+  <ul class="stats" id="stats"></ul>
+  <div class="tyf" id="tyf" role="group" aria-label="How"></div>
+</header>
+<main class="tl" id="tl"><svg id="lines" aria-hidden="true"></svg><div id="grid"></div><div id="stones"></div></main>
+<div class="gate" id="gate" hidden><h2>Stepping stones</h2><button class="btn" id="gbtn">Sign in with GitHub</button>
+<div id="gcode" hidden><p>Enter this code on GitHub</p><div class="code" id="gcodev"></div><a class="btn" id="glink" target="_blank" rel="noopener">Open GitHub</a></div><p id="gmsg"></p></div>
+<p class="foot" id="foot"></p>
+<div class="veil" id="veil"></div>
+<aside class="sheet hide" id="sheet" aria-live="polite"></aside>
+<script>
+{
+// ---- Tasks. "needs" = ids that come first; "date" (YYYY-MM-DD) pins a stone to a day.
+let ALLT,TASKS=[]; // filled from GitHub Issues after sign-in
+// Times you can't get much done. Shown as soft bands on the timeline.
+ALLT=TASKS;
+const inView=t=>view==='all'||((t.tags||[]).includes('estate')?view==='estate':view==='wedding');
+let AWAY=[]; // wedding/away.json in the repo, read after sign-in
+// How a task gets done (GitHub labels). Physical is bound by place, phone by time, the rest any time.
+const TYPES={
+ physical:['In person','<path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>'],
+ phone:['Phone','<path d="M6.5 3.5h3l1.5 4-2 1.3a11 11 0 0 0 6.2 6.2l1.3-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/>'],
+ message:['Message','<path d="M4 5h16v11H9l-5 4z"/>'],
+ email:['Email','<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>'],
+ online:['Online','<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"/>'],
+ write:['Write','<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>'],
+ decide:['Decide','<path d="M12 21V10M12 10l-5-5M12 10l5-5M5 5h4M5 5v4M19 5h-4M19 5v4"/>']};
+const typesOf=t=>(t.tags||[]).filter(x=>TYPES[x]);
+const tIcon=(k,cls='ty')=>`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TYPES[k][1]}</svg>`;
+const plain=m=>String(m).replace(/\s*-{3,}\s*_?Generated by[\s\S]*$/,'').replace(/\*\*|__|`/g,'').replace(/\|[\s|:-]*-{3,}[\s|:-]*\|/g,' ').replace(/\s*\|\s*/g,' · ').replace(/^[\s·]+|[\s·]+$/g,'');
+const awayOn=ms=>AWAY.find(([a,b])=>ms>=day(a)&&ms<day(b)+DAY);
+let tview='',nowOnly=false;
+// "business-hours" label: the next step needs a business open on a weekday. Businesses are in Melbourne.
+const BH=t=>(t.tags||[]).includes('business-hours');
+const CLOCK='<svg class="ty" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+const openNow=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Melbourne',weekday:'short',hour:'numeric',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));const h=+p.hour;return !['Sat','Sun'].includes(p.weekday)&&h>=9&&h<17};
+const KEY='wedding-todo-done',DAY=864e5;
+let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+let byId,sel=null,lastW=0;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=s=>{const [y,m,d]=String(s).slice(0,10).split('-').map(Number);return new Date(y,m-1,d).getTime()};
+const fmt=(ms,o={day:'numeric',month:'short'})=>new Date(ms).toLocaleDateString('en-AU',o);
+const isDone=t=>t.url?!!t.done:(saved[t.id]??!!t.done);
+const status=t=>isDone(t)?'done':(t.tags||[]).some(x=>x==='pending'||x==='waiting')?'wait':(t.needs||[]).every(i=>!byId[i]||isDone(byId[i]))?'ready':'later';
+const kids=id=>TASKS.filter(t=>(t.needs||[]).includes(id));
+const hash=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+const today=(()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()})();
+
+// When each open stone sits: its own date if it has one, otherwise a gentle spot
+// between when it can start (after what it needs) and when it must be done (before what it unlocks).
+function schedule(){
+  byId=Object.fromEntries(TASKS.map(t=>[t.id,t]));
+  const lvl={},L=t=>lvl[t.id]??=Math.max(-1,...(t.needs||[]).filter(i=>byId[i]).map(i=>L(byId[i])))+1;TASKS.forEach(L);
+  const topo=[...TASKS].sort((a,b)=>lvl[a.id]-lvl[b.id]);
+  const end=Math.max(today+14*DAY,...TASKS.filter(t=>t.date).map(t=>day(t.date)));
+  const dl={},at={};
+  [...topo].reverse().forEach(t=>{const k=kids(t.id).filter(x=>!isDone(x));
+    dl[t.id]=Math.min(t.date?day(t.date):end,...k.map(x=>dl[x.id]-3*DAY))});
+  topo.forEach(t=>{if(isDone(t))return;if(t.date){at[t.id]=day(t.date);return}
+    const start=Math.max(today+DAY,...(t.needs||[]).filter(i=>at[i]!=null).map(i=>at[i]+3*DAY));
+    let a=Math.round((start+Math.max(0,dl[t.id]-start)*.35)/DAY)*DAY;
+    const w=typesOf(t).includes('physical')&&awayOn(a);  // in person can't happen while away: just before, or just after
+    if(w){const before=day(w[0])-2*DAY,after=day(w[1])+DAY;a=before>=start?before:after}
+    at[t.id]=a});
+  // Critical path: the longest chain of open stones into the last milestone. It runs down the middle.
+  const dist={},from={};topo.forEach(t=>{if(isDone(t))return;const ps=(t.needs||[]).map(i=>byId[i]).filter(p=>p&&!isDone(p));
+    const best=ps.sort((a,b)=>dist[b.id]-dist[a.id]||at[a.id]-at[b.id])[0];dist[t.id]=best?dist[best.id]+1:0;from[t.id]=best?.id});
+  const open_=TASKS.filter(t=>!isDone(t)),fin=(open_.some(t=>t.ms)?open_.filter(t=>t.ms):open_).sort((a,b)=>at[b.id]-at[a.id])[0];crit=new Set();
+  for(let c=fin?.id;c;c=from[c])crit.add(c);
+  return {at,end};
+}
+function pebble(t,s){
+  const r=hash(t.id),rot=(r%17)-8,w=t.ms?104:74,h=t.ms?80:58,j=(r%9)/100;
+  const fill=s==='done'?'var(--sage)':s==='ready'?'var(--blush)':s==='wait'?'var(--wait)':'var(--stone)',hi=s==='done'?'var(--sageL)':s==='ready'?'var(--blushL)':s==='wait'?'var(--waitL)':'var(--stoneL)';
+  const edge=s==='done'?'var(--sageD)':s==='ready'?'var(--blushD)':s==='wait'?'var(--waitD)':'var(--stoneE)';
+  const path=`M${w*.5} 2 C${w*(.84+j)} 2 ${w-2} ${h*(.28+j)} ${w-3} ${h*.52} C${w-4} ${h*.82} ${w*.72} ${h-3} ${w*.48} ${h-3} C${w*(.2-j)} ${h-3} 3 ${h*.8} 3 ${h*(.5-j)} C3 ${h*.22} ${w*.18} 2 ${w*.5} 2Z`;
+  const icon=t.ms?`<svg class="ic" viewBox="0 0 24 24" fill="${s==='done'?'#fff':'var(--blushD)'}"><path d="M12 21s-7.5-4.6-9.3-9.4C1.4 8 3.6 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.8 1.3-1.7 2.9-2.8 4.9-2.8 3.5 0 5.7 3.5 4.4 7.1C19.5 16.4 12 21 12 21z"/></svg>`
+    :s==='done'?'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+    :s==='wait'?'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--waitD);width:20px;height:20px"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>'
+    :`<span class="tys">${typesOf(t).slice(0,2).map(k=>tIcon(k)).join('')}</span>`;
+  return `<span class="peb"><svg viewBox="0 0 ${w} ${h}" style="rotate:${rot}deg" preserveAspectRatio="none">
+    <ellipse cx="${w/2}" cy="${h-1}" rx="${w*.46}" ry="${h*.13}" fill="var(--shadow)"/>
+    ${s==='ready'?`<path class="glow" d="${path}" fill="none" stroke="var(--blush)" stroke-width="10"/>`:''}
+    <path d="${path}" fill="${fill}" stroke="${edge}" stroke-width="${s==='later'?1.5:2}" ${s==='later'&&!t.ms?'stroke-dasharray="3 4"':''}/>
+    <ellipse cx="${w*.38}" cy="${h*.3}" rx="${w*.2}" ry="${h*.1}" fill="${hi}" opacity=".7"/></svg>${icon}</span>`;
+}
+let AT={},crit=new Set(),view='all',showDone=false;
+function render(){
+  TASKS=ALLT.filter(inView);const ids=new Set(TASKS.map(t=>t.id));TASKS=TASKS.map(t=>({...t,needs:(t.needs||[]).filter(i=>ids.has(i))}));
+  $('filt').hidden=!ALLT.some(t=>(t.tags||[]).includes('estate'));
+  const present=Object.keys(TYPES).filter(k=>ALLT.some(t=>!isDone(t)&&typesOf(t).includes(k)));
+  $('tyf').innerHTML=`<button data-now aria-pressed="${nowOnly}">Can do now</button>`+(present.length?'<span class="lead">Show only</span>':'')+present.map(k=>`<button data-ty="${k}" aria-pressed="${tview===k}">${tIcon(k)}${TYPES[k][0]}</button>`).join('');
+  const {at,end}=schedule();AT=at;
+  const W=$('tl').clientWidth,M=W<700,pad=Math.max(W*.03,8),gut=M?46:84,A=W-gut-pad;
+  // Lanes. Phone: left and right lanes with labels facing out, the critical path down a centre lane.
+  let lanes;
+  if(M){const c=Math.min(104,A*.28),sw=(A-c)/2;lanes=[{x:gut,w:sw,k:'l',h:58},{x:gut+sw,w:c,k:'c',h:104},{x:gut+sw+c,w:sw,k:'r',h:58}]}
+  else{const n=Math.max(3,Math.floor(A/150)|1),w=A/n;lanes=[...Array(n).keys()].map(i=>({x:gut+i*w,w,k:'',h:104}))}
+  const cols=lanes.length,mid=(cols-1)/2,SH=M?58:104,stW=Math.min(150,lanes[0].w-6);
+  const allDone=TASKS.filter(isDone).sort((a,b)=>(a.doneDate||'').localeCompare(b.doneDate||''));
+  const dc=M?4:cols,dW=A/dc,dH=M?78:SH+16;
+  const done=showDone?allDone:allDone.slice(-dc);  // folded: just the latest row, as a hint
+  $('tl').classList.toggle('hint',!showDone);
+  const bandH=done.length?Math.ceil(done.length/dc)*dH+44:0, y0=bandH+30;
+  const days=Math.max(14,(end-today)/DAY), open=TASKS.filter(t=>!isDone(t)).length, ppd=Math.max(M?11:13,900/days,open*SH*1.4/(M?2:cols)/days);
+  const yOf=ms=>y0+(ms-today)/DAY*ppd;
+  const pos={},used=lanes.map(()=>[]);
+  done.forEach((t,i)=>{const c=i%dc;pos[t.id]={x:gut+c*dW+dW/2,y:44+Math.floor(i/dc)*dH,w:Math.min(150,dW-4)}});
+  // Open stones: milestones and the critical path first, down the middle; the rest take the free lane nearest what they follow, as close to their date as fits.
+  const rank=t=>t.ms?2:crit.has(t.id)?1:0;
+  TASKS.filter(t=>!isDone(t)).sort((a,b)=>rank(b)-rank(a)||at[a.id]-at[b.id]).forEach(t=>{
+    const central=t.ms||crit.has(t.id);
+    const mc=Math.round(mid),ok=[...Array(cols).keys()].filter(c=>central?c===mc:c!==mc);
+    const px=(t.needs||[]).map(i=>pos[i]?.x).filter(x=>x!=null);
+    const laneAt=x=>lanes.findIndex(l=>x<l.x+l.w);
+    const want=central?mid:px.length?laneAt(px.reduce((a,b)=>a+b,0)/px.length):hash(t.id)%cols;
+    const y1=yOf(at[t.id]);let y=y1,best=null;
+    for(let k=0;best==null;k++){y=Math.max(y0+14,central?y1+k*8:y1+(k%2?-1:1)*Math.ceil(k/2)*8);
+      ok.sort((a,b)=>Math.abs(a-want)-Math.abs(b-want)).some(c=>{
+        if(used[c].every(v=>Math.abs(v-y)>=lanes[c].h)){best=c;return true}})}
+    const L=lanes[best];used[best].push(y);pos[t.id]={x:L.x+L.w/2,y,w:t.ms?Math.min(180,A):Math.min(L.k?L.w-4:150,L.w-6),k:L.k,h:L.h}});
+  const H=Math.max(...Object.values(pos).map(p=>p.y+(p.h||SH)))+70;
+  $('tl').style.height=H+'px';
+  // weeks, months, away bands, today
+  let g='';
+  AWAY.forEach(([a,b,l])=>{const A=Math.max(day(a),today),B=Math.min(day(b)+DAY,end);if(B>A)g+=`<div class="away" style="top:${yOf(A)}px;height:${yOf(B)-yOf(A)}px"><span>${esc(l)}</span></div>`});
+  if(allDone.length)g+=`<div class="behind">Done${allDone.length>dc?` <button id="more" aria-expanded="${showDone}">${showDone?'Show less':'Show all '+allDone.length}</button>`:''}</div>`;
+  for(let d=new Date(today+DAY);d.getTime()<=end;d.setDate(d.getDate()+1)){
+    const ms=d.getTime(),mo=d.getDate()===1;if(d.getDay()!==1&&!mo)continue;
+    g+=`<div class="wk${mo?' mo':''}" style="top:${yOf(ms)}px"><span>${mo?fmt(ms,{month:'long'}):fmt(ms)}</span></div>`}
+  g+=`<div class="now" style="top:${y0}px"><span>Today</span></div>`;
+  $('grid').innerHTML=g;
+  $('stones').innerHTML=TASKS.filter(t=>pos[t.id]).map(t=>{const s=status(t),p=pos[t.id];
+    return `<button class="st ${s}${p.k?' lane-'+p.k:''}${t.ms?' ms':''}${crit.has(t.id)?' crit':''}${sel===t.id?' sel':''}${(tview&&!isDone(t)&&!typesOf(t).includes(tview))||(nowOnly&&!isDone(t)&&(s!=='ready'||(BH(t)&&!openNow())))?' dimty':''}" data-id="${esc(t.id)}" style="left:${p.x-p.w/2}px;top:${p.y}px;width:${p.w}px" aria-label="${esc(t.t)}: ${s}">
+      ${pebble(t,s)}<span class="lbl"><span class="tt">${esc(t.t)}${t.c?.length?`<span class="cb" aria-label="${t.c.length} comments"> ${t.c.length}</span>`:''}</span>${t.due?`<span class="due">${esc(t.due)}</span>`:''}</span></button>`}).join('');
+  const n={days:Math.round((Math.max(...TASKS.filter(t=>t.ms&&t.date).map(t=>day(t.date)),today)-today)/DAY),done:allDone.length,open:TASKS.length-allDone.length};
+  $('stats').innerHTML=`<li><i class="dot d-days"></i><b>${n.days}</b> days</li><li><i class="dot d-ready"></i><b>${n.open}</b> stepping stones</li><li><i class="dot d-done"></i><b>${n.done}</b> done</li>`;
+  lastW=W;draw();
+}
+function draw(){
+  const box=$('tl').getBoundingClientRect();let base='',top='';
+  TASKS.forEach(t=>(t.needs||[]).forEach(p=>{
+    const Ab=$('stones').querySelector(`[data-id="${CSS.escape(p)}"]`),A=Ab&&(Ab.matches('.lane-l,.lane-r')?Ab.querySelector('.peb'):Ab),B=$('stones').querySelector(`[data-id="${CSS.escape(t.id)}"] .peb`);if(!A||!B)return;
+    const a=A.getBoundingClientRect(),b=B.getBoundingClientRect();
+    const x1=a.left+a.width/2-box.left,y1=a.bottom-box.top+4,x2=b.left+b.width/2-box.left,y2=b.top-box.top+4,m=Math.max(30,(y2-y1)*.5);
+    if(isDone(byId[p])&&isDone(t)&&!(sel&&(sel===p||sel===t.id)))return;
+    const on=isDone(byId[p]),hl=sel&&(sel===p||sel===t.id),cp=crit.has(p)&&crit.has(t.id);
+    const line=`<path d="M${x1} ${y1}C${x1} ${y1+m} ${x2} ${y2-m} ${x2} ${y2}" fill="none" stroke="${hl?'var(--blushD)':on?'var(--sage)':cp?'var(--blush)':'var(--trail)'}" stroke-width="${cp?7:hl?3.5:on?2:3}" stroke-linecap="round" ${on||hl||cp?'':'stroke-dasharray=".1 9"'} opacity="${hl?1:sel?.25:on?(innerWidth<700?0:.28):1}"/>`;
+    hl||cp?top+=line:base+=line}));
+  $('lines').innerHTML=base+top;
+}
+// What to do next: the issue's "Next:" line, or its first unticked step; then the steps.
+function todo(t){const st=t.steps||[],fi=st.findIndex(x=>!x.d),nx=t.next||(fi>=0?st[fi].t:'');
+  if(!t.next&&st.length)return `<div class="lab">To do</div><ul class="steps">${st.map((x,i)=>`<li class="${x.d?'d':i===fi?'nx':''}">${esc(x.t)}</li>`).join('')}</ul>`;
+  return (nx?`<div class="todo"><div class="lab">To do</div>${esc(nx)}</div>`:'')+(st.length?`<ul class="steps">${st.map((x,i)=>`<li class="${x.d?'d':i===fi&&!t.next?'nx':''}">${esc(x.t)}</li>`).join('')}</ul>`:'')}
+function open(id){
+  sel=id;const t=byId[id],s=status(t),needs=(t.needs||[]).map(i=>byId[i]).filter(Boolean),k=kids(id);
+  const chips=a=>a.map(x=>`<button class="chip${isDone(x)?' d':''}" data-go="${esc(x.id)}">${isDone(x)?'✓ ':''}${esc(x.t)}</button>`).join('');
+  const when=t.due?esc(t.due):isDone(t)?(t.doneDate?'Done '+fmt(day(t.doneDate)):''):AT[id]?'Aim: around '+fmt(AT[id]):'';
+  $('sheet').innerHTML=`<div class="grab"></div><div class="top"><h2>${esc(t.t)}</h2><button class="x" id="cls" aria-label="Close">×</button></div>
+   <span class="pill p-${s}">${s==='done'?'Done':s==='ready'?'Ready':s==='wait'?'Pending':'Later'}</span>${crit.has(id)?'<span class="pill p-crit">Critical path</span>':''}${when?`<span class="pill p-due">${when}</span>`:''}${t.who?`<span class="pill p-who">${esc(t.who)}</span>`:''}${typesOf(t).map(k=>`<span class="pill p-ty">${tIcon(k)}${TYPES[k][0]}</span>`).join('')}${BH(t)?`<span class="pill p-ty">${CLOCK}Business hours</span>`:''}${!isDone(t)&&typesOf(t).includes('physical')&&awayOn(AT[id]??(t.date?day(t.date):0))?'<span class="pill p-warn">You’re away then</span>':''}
+   ${!isDone(t)&&!t.priv?todo(t):''}
+   ${t.priv&&!LIVE?'<p class="priv">Private. Open it in GitHub to see the details.</p>':t.n?`<p>${esc(t.n)}</p>`:''}
+   ${!LIVE&&t.c?.length?`<div class="lab">Comments</div><div class="cmts">${t.c.map(c=>`<p><b>${esc(c.who)} · ${esc(fmt(day(c.at)))}</b>${esc(plain(c.b))}</p>`).join('')}</div>`:''}
+   ${needs.length?`<div class="lab">After</div><div class="chips">${chips(needs)}</div>`:''}
+   ${k.length?`<div class="lab">Then</div><div class="chips">${chips(k)}</div>`:''}
+   <div class="acts">${t.ms||s==='later'||t.url?'':`<button class="btn${isDone(t)?' undo':''}" id="tog">${isDone(t)?'Undo':'Done'}</button>`}${/^https:\/\/github\.com\//.test(t.url||'')?`<a class="btn gh" href="${esc(t.url)}" target="_blank" rel="noopener">Open #${esc(t.id)} in GitHub</a>`:''}</div>`;
+  if(LIVE&&t.num)$('sheet').insertAdjacentHTML('beforeend',`<div class="lab">Comments</div><div id="cmts" class="cmts">Loading…</div>
+   <textarea id="ctext" rows="2" placeholder="Add a comment" aria-label="Add a comment"></textarea>
+   <div class="acts"><button class="btn" id="csend">Comment</button>${t.ms?'':`<button class="btn undo" id="gstate">${isDone(t)?'Reopen':'Close as done'}</button>`}</div>`),loadComments(t);
+  $('sheet').classList.remove('hide');$('veil').classList.add('on');render();
+}
+function close(){sel=null;$('sheet').classList.add('hide');$('veil').classList.remove('on');render()}
+$('stones').addEventListener('click',e=>{const b=e.target.closest('.st');if(b)open(b.dataset.id)});
+$('sheet').addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(g)return open(g.dataset.go);
+  if(e.target.closest('#cls'))close();
+  if(e.target.id==='csend')sendComment(byId[sel]);
+  if(e.target.id==='gstate')setState(byId[sel]);
+  if(e.target.id==='tog'){saved[sel]=!isDone(byId[sel]);try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(_){}open(sel)}
+});
+$('veil').addEventListener('click',close);
+$('grid').addEventListener('click',e=>{if(e.target.id==='more'){showDone=!showDone;render()}});
+$('tyf').addEventListener('click',e=>{if(e.target.closest('[data-now]')){nowOnly=!nowOnly;render();return}const b=e.target.closest('[data-ty]');if(!b)return;tview=tview===b.dataset.ty?'':b.dataset.ty;render()});
+$('filt').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;$('filt').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));sel=null;close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+const ro=new ResizeObserver(()=>{if(Math.abs($('tl').clientWidth-lastW)>2)render();else draw()});ro.observe($('tl'));
+document.fonts?.ready.then(draw);
+render();
+// ---- Hosted on acerva.com.au/steps. Sign in with GitHub (device flow), then the page reads the
+// wedding repo's issues straight from GitHub with that person's token. GitHub itself decides who can
+// see them: anyone who isn't a collaborator on the repo gets nothing. Read-only.
+const REPO='acerva-au/a-well-registered-life',TK='steps-gh',NAMES={'acerva-a':'GG','a22972781-lgtm':'Cheryl'};
+const TARGET_FIELD_ID=44641198,KEEP=['wedding','estate'];
+let token='',LIVE=false;try{token=localStorage.getItem(TK)||''}catch(e){}
+async function gh(path,optional){
+  const r=await fetch('https://api.github.com/'+path,{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+  if(r.status===401){const e=new Error('signin');e.signin=1;throw e}
+  if(!r.ok){if(optional)return null;const e=new Error('GitHub said '+r.status);e.status=r.status;throw e}
+  return r.json();
+}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function fmtDue(s){s=s.trim();let m=s.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)$/);
+  if(m){const d=new Date(Date.UTC(+m[1],m[2]-1,+m[3]));return `${DOW[d.getUTCDay()]} ${+m[3]} ${MON[m[2]-1]}, ${m[4]}`}
+  m=s.match(/^(\d{4})-(\d\d)-(\d\d)$/);return m?`${+m[3]} ${MON[m[2]-1]}`:s}
+// Same output as issues_to_tasks.py --with-private, the format agreed with Monica.
+async function buildTasks(){
+  let all=[];for(let p=1;;p++){const b=await gh(`repos/${REPO}/issues?state=all&per_page=100&page=${p}`);all=all.concat(b.filter(i=>!i.pull_request));if(b.length<100)break}
+  const mine=all.filter(i=>i.labels.some(l=>KEEP.includes(l.name.toLowerCase())));
+  return Promise.all(mine.map(async i=>{
+    const body=i.body||'',labels=new Set(i.labels.map(l=>l.name.toLowerCase()));
+    const needs=((await gh(`repos/${REPO}/issues/${i.number}/dependencies/blocked_by`,1))||[]).map(d=>String(d.number));
+    const nl=body.match(/^\s*Needs:\s*(.+)$/im);if(nl)for(const [,n] of nl[1].matchAll(/#(\d+)/g))if(!needs.includes(n))needs.push(n);
+    const t={id:String(i.number),t:i.title,needs,url:i.html_url};
+    if(i.state==='closed')t.done=1;
+    const due=body.match(/^\s*Due:\s*(.+)$/im);if(due){t.due=fmtDue(due[1]);t.date=due[1].trim().slice(0,10)}
+    const fv=(i.issue_field_values||[]).find(v=>v.issue_field_id===TARGET_FIELD_ID&&v.value);if(fv){t.date=String(fv.value).slice(0,10);t.due=fmtDue(t.date)}
+    if(i.state==='closed'){const dd=body.match(/^\s*Done:\s*(\d{4}-\d\d-\d\d)/im);t.doneDate=dd?dd[1]:(i.closed_at||'').slice(0,10)}
+    const tags=[...labels].filter(l=>!['milestone','private','wedding'].includes(l)).sort();if(tags.length)t.tags=tags;
+    if(labels.has('milestone'))t.ms=1;
+    if(i.assignees?.length){const a=i.assignees[0].login;t.who=NAMES[a.toLowerCase()]||a}
+    if(labels.has('private')){t.priv=1;return t}
+    const nx=body.match(/^\s*Next:\s*(.+)$/im);if(nx)t.next=nx[1].trim();
+    const st=[...body.matchAll(/^\s*[-*] \[( |x)\] (.+)$/gm)].map(([,x,s])=>({t:s.replace(/[*_`]/g,'').trim(),...(x==='x'?{d:1}:{})}));if(st.length)t.steps=st.slice(0,12);
+    const note=body.split(/\n\s*\n/).map(p=>p.trim()).find(p=>p&&!/^\s*(Needs|Due|Done|Next|Source):|^Target date is a guess|^- \[/i.test(p));
+    if(note)t.n=note.length<=200?note:note.slice(0,200).replace(/\s+\S*$/,'')+'…';
+    if(i.comments){const cs=(await gh(`repos/${REPO}/issues/${i.number}/comments?per_page=100`,1))||[];
+      t.c=cs.slice(-3).map(c=>({who:NAMES[c.user.login.toLowerCase()]||c.user.login,at:c.created_at.slice(0,10),b:c.body.slice(0,300)}))}
+    return t;
+  }));
+}
+const gate=msg=>{$('gate').hidden=false;$('gbtn').hidden=false;$('gcode').hidden=true;$('gmsg').textContent=msg||''};
+let loading=false;
+async function loadTasks(){
+  if(!token)return gate();
+  if(loading)return;loading=true;
+  try{
+    const [j,away]=await Promise.all([buildTasks(),gh(`repos/${REPO}/contents/wedding/away.json`,1)]);
+    if(away?.content){try{AWAY=JSON.parse(decodeURIComponent(escape(atob(away.content.replace(/\s/g,'')))))}catch(_){}}
+    ALLT=j.map(x=>({...x,id:String(x.id),needs:(x.needs||[]).map(String)}));$('gate').hidden=true;render();
+    $('foot').innerHTML='Live from GitHub Issues. <button id="signout">Sign out</button>';
+  }catch(e){
+    if(e.signin){try{localStorage.removeItem(TK)}catch(_){}token='';gate()}
+    else if(e.status===404)gate('That GitHub account can’t see the wedding issues.');
+    else $('foot').textContent='Couldn’t reach GitHub. Pull down to try again.';
+  }finally{loading=false}
+}
+// Device flow: GitHub shows a short code; you type it at github.com/login/device, where you're already signed in.
+async function signIn(){
+  $('gmsg').textContent='';
+  const r=await fetch('/api/steps/device',{method:'POST'});const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.device_code){$('gmsg').textContent='Sign-in isn’t set up yet.';return}
+  $('gbtn').hidden=true;$('gcode').hidden=false;$('gcodev').textContent=d.user_code;$('glink').href=d.verification_uri;
+  try{await navigator.clipboard.writeText(d.user_code)}catch(_){}
+  let wait=(d.interval||5)*1000;const until=Date.now()+(d.expires_in||900)*1000;
+  while(Date.now()<until){
+    await new Promise(res=>setTimeout(res,wait));
+    const t=await (await fetch('/api/steps/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_code:d.device_code})})).json().catch(()=>({}));
+    if(t.access_token){token=t.access_token;try{localStorage.setItem(TK,token)}catch(_){}return loadTasks()}
+    if(t.error==='slow_down')wait+=5000;
+    else if(t.error&&t.error!=='authorization_pending'){gate('Sign-in didn’t work. Try again.');return}
+  }
+  gate('The code ran out. Try again.');
+}
+document.addEventListener('click',e=>{
+  if(e.target.id==='gbtn')signIn();
+  if(e.target.id==='signout'){try{localStorage.removeItem(TK)}catch(_){}token='';location.reload()}
+});
+loadTasks();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!sel&&token)loadTasks()});
+}
+</script>
+</body>
+</html>
