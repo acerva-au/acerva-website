@@ -385,7 +385,8 @@ const REPO='acerva-au/a-well-registered-life',TK='steps-gh',NAMES={'acerva-a':'G
 const TARGET_FIELD_ID=44641198;
 let token='',LIVE=false;try{token=localStorage.getItem(TK)||''}catch(e){}
 async function gh(path,optional,opt={}){
-  const r=await fetch('https://api.github.com/'+path,{...opt,headers:{...(opt.body?{'Content-Type':'application/json'}:{}),Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+  // no-cache: GitHub marks replies fresh for 60 s, so without it a just-posted answer reads as missing.
+  const r=await fetch('https://api.github.com/'+path,{cache:'no-cache',...opt,headers:{...(opt.body?{'Content-Type':'application/json'}:{}),Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
   if(r.status===401){const e=new Error('signin');e.signin=1;throw e}
   if(!r.ok){if(optional)return null;const e=new Error('GitHub said '+r.status);e.status=r.status;throw e}
   return r.status===204?null:r.json();
@@ -398,7 +399,10 @@ function fmtDue(s){s=s.trim();let m=s.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)$
 // A question is a comment whose first line is "/ask Question? | Option | Option". No options means Yes or No.
 let ASKS=[];
 function parseAsk(c,i){const m=/^\/ask\s+(.+)/.exec((c.body||'').split('\n')[0].trim());if(!m)return null; // a /tell needs no answer
-  const [q,...o]=m[1].split('|').map(x=>x.trim()).filter(Boolean);return {i:i.number,c:c.id,q,o:o.length?o:['Yes','No'],t:i.title}}
+  // "/ask @Cheryl ..." is for Cheryl only, so it isn't offered to anyone else.
+  let txt=m[1];const at=/^@([\w-]+)\s+(.+)/.exec(txt);
+  if(at){const who=Object.keys(NAMES).find(l=>NAMES[l].toLowerCase()===at[1].toLowerCase())||at[1].toLowerCase();if(ME&&who!==ME)return null;txt=at[2]}
+  const [q,...o]=txt.split('|').map(x=>x.trim()).filter(Boolean);return {i:i.number,c:c.id,q,o:o.length?o:['Yes','No'],t:i.title}}
 const answerBody=(a,choice)=>`**Answer:** ${choice}\n\n<sub>To “${a.q}” · ask ${a.c}</sub>`;
 // Issues updated since `since` (all of them when empty); `since` moves to the newest updated_at seen.
 let since='';
@@ -451,7 +455,7 @@ async function loadTasks(){
     since='';const [j,away]=await Promise.all([fetchIssues('').then(buildTasks),gh(`repos/${REPO}/contents/wedding/away.json`,1)]);
     if(away?.content){try{AWAY=JSON.parse(decodeURIComponent(escape(atob(away.content.replace(/\s/g,'')))))}catch(_){}}
     ALLT=j;ASKS=ALLT.flatMap(t=>t.asks||[]);$('gate').hidden=true;render();
-    foot();
+    foot();pushSeen();
     showAsks();kvSet('token',token);
   }catch(e){
     if(e.signin){try{localStorage.removeItem(TK)}catch(_){}token='';gate()}
@@ -525,6 +529,13 @@ document.addEventListener('click',async e=>{
 showInstall();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/steps-sw.js',{scope:'/steps'}).catch(()=>{});
 const foot=()=>$('foot').innerHTML='Live from GitHub Issues. <button id="signout">Sign out</button> · '+(pushOn()?'<button id="pushtest">Test a notification</button>':'<button id="pushon">Get questions on this phone</button>');
+const kvGet=k=>kvDb().then(d=>new Promise(res=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})).catch(()=>null);
+// Last push this phone received and showed, from the service worker; shown under the footer while pushes are being tried out.
+async function pushSeen(){
+  const [r,sh]=await Promise.all([kvGet('lastPush'),kvGet('lastShown')]);if(!$('signout')||!pushOn())return;
+  const t=x=>typeof x==='number'?new Date(x).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}):x;
+  $('foot').insertAdjacentHTML('beforeend',`<br>Last question received: ${r?t(r):'none yet'}${r?` · shown: ${sh?t(sh):'no'}`:''}`);
+}
 // The saved flag can outlive the subscription (site data cleared, permission reset): check the real one.
 navigator.serviceWorker?.ready.then(r=>r.pushManager?.getSubscription()).then(sub=>{
   if(!sub&&localStorage.getItem('steps-push')==='1'){localStorage.removeItem('steps-push');if($('signout'))foot()}
@@ -574,7 +585,7 @@ function openAsk(id){
   $('sheet').classList.remove('hide');$('veil').classList.add('on');
 }
 async function sendAnswer(id,k){
-  const a=ASKS.find(x=>`${x.i}-${x.c}`===id);if(!a||a.done)return;
+  const a=ASKS.find(x=>`${x.i}-${x.c}`===id);if(!a||a.done||a.sending)return;a.sending=1;
   $('sheet').querySelectorAll('[data-ans]').forEach(b=>b.disabled=true);
   try{await gh(`repos/${REPO}/issues/${a.i}/comments`,0,{method:'POST',body:JSON.stringify({body:answerBody(a,a.o[k])})});a.done=true;close();showAsks();update()}
   catch(err){$('sheet').insertAdjacentHTML('beforeend',`<p>Couldn’t send: ${esc(err.message)}</p>`)}
@@ -601,6 +612,7 @@ async function update(){
 async function check(){if(!document.hidden&&token&&!loading&&ALLT?.length&&await changed())update()}
 const loaded=loadTasks();loaded.then(()=>token&&changed());
 document.addEventListener('visibilitychange',check);setInterval(check,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('signout')){foot();pushSeen()}});
 }
 </script>
 </body>
