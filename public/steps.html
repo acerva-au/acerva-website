@@ -96,6 +96,11 @@ h1{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:clamp(30px,7vw,
 .lab{font-size:14px;color:var(--soft);margin:16px 0 6px}
 .todo{margin:14px 0 6px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--blush) 26%,transparent);font-size:17px;line-height:1.35}
 .todo .lab{margin:0 0 2px}
+.draft{margin:14px 0 0}
+.draft pre{margin:4px 0 0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--ink) 6%,transparent);font:14px/1.4 inherit;font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto}
+.draft .row{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.draft .row button,.draft .row a{all:unset;cursor:pointer;padding:8px 14px;border-radius:99px;font-weight:700;font-size:14px;background:var(--blushD);color:#fff}
+.draft .row .alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--soft)}
 .steps{list-style:none;margin:6px 0 0;padding:0;font-size:15px;line-height:1.35}
 .steps li{position:relative;padding:5px 0 5px 26px}
 .steps li::before{content:'';position:absolute;left:2px;top:8px;width:13px;height:13px;border:2px solid var(--soft);border-radius:4px}
@@ -313,6 +318,13 @@ function draw(){
   $('lines').innerHTML=base+top;
 }
 // What to do next: the issue's "Next:" line, or its first unticked step; then the steps.
+function drafts(t){return (t.drafts||[]).map((d,i)=>`<div class="draft"><div class="lab">${esc(d.l)}</div><div class="row"><button data-cp="${i}">Copy email</button>${d.s?`<button class="alt" data-cps="${i}">Copy subject</button>`:''}${d.to?`<a class="alt" href="mailto:${esc(d.to)}?${d.s?`subject=${encodeURIComponent(d.s)}&amp;`:''}body=${encodeURIComponent(d.b)}">Open in email</a>`:''}</div>${d.s?`<pre>Subject: ${esc(d.s)}</pre>`:''}<pre>${esc(d.b)}</pre></div>`).join('')}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-cp],[data-cps]');if(!b||!sel)return;
+  const d=byId[sel].drafts[+(b.dataset.cp??b.dataset.cps)],was=b.textContent;
+  try{await navigator.clipboard.writeText(b.dataset.cp!=null?d.b:d.s);b.textContent='Copied ✓'}catch(_){b.textContent='Couldn’t copy'}
+  setTimeout(()=>b.textContent=was,1600);
+});
 function todo(t){const st=t.steps||[],fi=st.findIndex(x=>!x.d),nx=t.next||(fi>=0?st[fi].t:'');
   if(!t.next&&st.length)return `<div class="lab">To do</div><ul class="steps">${st.map((x,i)=>`<li class="${x.d?'d':i===fi?'nx':''}">${esc(x.t)}</li>`).join('')}</ul>`;
   return (nx?`<div class="todo"><div class="lab">To do</div>${esc(nx)}</div>`:'')+(st.length?`<ul class="steps">${st.map((x,i)=>`<li class="${x.d?'d':i===fi&&!t.next?'nx':''}">${esc(x.t)}</li>`).join('')}</ul>`:'')}
@@ -323,6 +335,7 @@ function open(id){
   $('sheet').innerHTML=`<div class="grab"></div><div class="top"><h2>${esc(t.t)}</h2><button class="x" id="cls" aria-label="Close">×</button></div>
    <span class="pill p-${s}">${s==='done'?'Done':s==='ready'?'Ready':s==='wait'?'Pending':'Later'}</span>${crit.has(id)?'<span class="pill p-crit">Critical path</span>':''}${when?`<span class="pill p-due">${when}</span>`:''}${t.who?`<span class="pill p-who">${esc(t.who)}</span>`:''}${typesOf(t).map(k=>`<span class="pill p-ty">${tIcon(k)}${TYPES[k][0]}</span>`).join('')}${BH(t)?`<span class="pill p-ty">${CLOCK}Business hours</span>`:''}${!isDone(t)&&typesOf(t).includes('physical')&&awayOn(AT[id]??(t.date?day(t.date):0))?'<span class="pill p-warn">You’re away then</span>':''}
    ${!isDone(t)&&!t.priv?todo(t):''}
+   ${!isDone(t)&&!t.priv?drafts(t):''}
    ${t.priv&&!LIVE?'<p class="priv">Private. Open it in GitHub to see the details.</p>':t.n?`<p>${esc(t.n)}</p>`:''}
    ${!LIVE&&t.c?.length?`<div class="lab">Comments</div><div class="cmts">${t.c.map(c=>`<p><b>${esc(c.who)} · ${esc(fmt(day(c.at)))}</b>${esc(plain(c.b))}</p>`).join('')}</div>`:''}
    ${needs.length?`<div class="lab">After</div><div class="chips">${chips(needs)}</div>`:''}
@@ -389,6 +402,16 @@ async function buildTasks(){ASKS=[];
     if(i.assignees?.length){const a=i.assignees[0].login;t.who=NAMES[a.toLowerCase()]||a}
         const nx=body.match(/^\s*Next:\s*(.+)$/im);if(nx)t.next=nx[1].trim();
     const st=[...body.matchAll(/^\s*[-*] \[( |x)\] (.+)$/gm)].map(([,x,s])=>({t:s.replace(/[*_`]/g,'').trim(),...(x==='x'?{d:1}:{})}));if(st.length)t.steps=st.slice(0,12);
+    // Ready-to-send drafts: a fenced code block, or a quoted (> ) run of three lines or more.
+    const dr=[];
+    for(const m of body.matchAll(/```[^\n]*\n([\s\S]*?)```|((?:^>.*(?:\n|$)){3,})/gm)){
+      let txt=m[1]??m[2].replace(/^> ?/gm,'');txt=txt.trim();if(!txt)continue;
+      const before=body.slice(0,m.index),head=[...before.matchAll(/^(?:#{2,4}\s+(.+)|\*\*(.+)\*\*\s*)$/gm)].pop();
+      const to=(before.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)||[])[0];
+      const sj=txt.match(/^Subject:\s*(.+)\n+/i);
+      dr.push({l:head?(head[1]||head[2]).replace(/[*_`]/g,'').trim():'Draft',to,s:sj?sj[1].trim():'',b:sj?txt.slice(sj[0].length):txt});
+    }
+    if(dr.length)t.drafts=dr;
     const note=body.split(/\n\s*\n/).map(p=>p.trim()).find(p=>p&&!/^\s*(Needs|Due|Done|Next|Source):|^Target date is a guess|^- \[/i.test(p));
     if(note)t.n=note.length<=200?note:note.slice(0,200).replace(/\s+\S*$/,'')+'…';
     if(i.comments){const cs=(await gh(`repos/${REPO}/issues/${i.number}/comments?per_page=100`,1))||[];
