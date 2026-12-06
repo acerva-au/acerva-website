@@ -23,8 +23,9 @@ async function get(key) {
 }
 
 self.addEventListener('push', e => {
-  let a = {};
-  try { a = e.data.json(); } catch (_) { return; }
+  // A push must always show something: if the payload can't be read, say so rather than stay silent.
+  let a = { q: 'New in Stepping stones', o: [] };
+  try { a = e.data.json(); } catch (_) {}
   // Android shows at most two buttons; tapping the notification itself opens every option.
   e.waitUntil(self.registration.showNotification(a.q, {
     body: a.t ? `#${a.i} ${a.t}` : '',

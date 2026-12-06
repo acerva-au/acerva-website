@@ -451,7 +451,7 @@ async function loadTasks(){
     since='';const [j,away]=await Promise.all([fetchIssues('').then(buildTasks),gh(`repos/${REPO}/contents/wedding/away.json`,1)]);
     if(away?.content){try{AWAY=JSON.parse(decodeURIComponent(escape(atob(away.content.replace(/\s/g,'')))))}catch(_){}}
     ALLT=j;ASKS=ALLT.flatMap(t=>t.asks||[]);$('gate').hidden=true;render();
-    $('foot').innerHTML='Live from GitHub Issues. <button id="signout">Sign out</button>'+(pushOn()?'':' · <button id="pushon">Get questions on this phone</button>');
+    foot();
     showAsks();kvSet('token',token);
   }catch(e){
     if(e.signin){try{localStorage.removeItem(TK)}catch(_){}token='';gate()}
@@ -524,6 +524,21 @@ document.addEventListener('click',async e=>{
 });
 showInstall();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/steps-sw.js',{scope:'/steps'}).catch(()=>{});
+const foot=()=>$('foot').innerHTML='Live from GitHub Issues. <button id="signout">Sign out</button> · '+(pushOn()?'<button id="pushtest">Test a notification</button>':'<button id="pushon">Get questions on this phone</button>');
+// The saved flag can outlive the subscription (site data cleared, permission reset): check the real one.
+navigator.serviceWorker?.ready.then(r=>r.pushManager?.getSubscription()).then(sub=>{
+  if(!sub&&localStorage.getItem('steps-push')==='1'){localStorage.removeItem('steps-push');if($('signout'))foot()}
+}).catch(()=>{});
+// Shown by this phone itself, so it tests only whether the phone lets Stepping stones notifications through.
+document.addEventListener('click',async e=>{
+  if(e.target.id!=='pushtest')return;
+  try{
+    if(Notification.permission!=='granted')throw 0;
+    const r=await navigator.serviceWorker.ready;
+    await r.showNotification('Test from Stepping stones',{body:'If you can see this, notifications reach this phone.',icon:'/steps-icon-192.png',badge:'/steps-icon-192.png',tag:'test'});
+    e.target.textContent='Sent. Nothing showed? Check the phone’s notification settings';
+  }catch(_){e.target.textContent='Notifications are off for this app in the phone’s settings'}
+});
 async function turnOnPush(){
   const b=$('pushon');if(b)b.textContent='Turning on…';
   try{
@@ -536,7 +551,7 @@ async function turnOnPush(){
     const list=[...subs.filter(x=>x.endpoint!==sub.endpoint),sub.toJSON()];
     await gh(path,0,{method:'PUT',body:JSON.stringify({message:`Stepping stones: questions on ${me.login}'s phone`,content:btoa(unescape(encodeURIComponent(JSON.stringify(list,null,1)))),...(old?.sha?{sha:old.sha}:{})})});
     localStorage.setItem('steps-push','1');await kvSet('token',token);
-    $('foot').innerHTML='Questions will come to this phone. <button id="signout">Sign out</button>';
+    foot();
   }catch(err){if(b)b.textContent='Couldn’t turn on: '+err.message}
 }
 function showAsks(){
