@@ -17,6 +17,10 @@ function db() {
     r.onerror = () => rej(r.error);
   });
 }
+async function put(key, v) {
+  const d = await db();
+  return new Promise(res => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, key); t.oncomplete = res; t.onerror = res; });
+}
 async function get(key) {
   const d = await db();
   return new Promise(res => { const q = d.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
@@ -27,14 +31,16 @@ self.addEventListener('push', e => {
   let a = { q: 'New in Stepping stones', o: [] };
   try { a = e.data.json(); } catch (_) {}
   // Android shows at most two buttons; tapping the notification itself opens every option.
-  e.waitUntil(self.registration.showNotification(a.q, {
+  // Recorded so the app can tell "never reached this phone" from "arrived but wasn't shown".
+  const seen = put('lastPush', Date.now());
+  e.waitUntil(seen.then(() => self.registration.showNotification(a.q, {
     body: a.t ? `#${a.i} ${a.t}` : '',
     tag: 'ask-' + a.c,
     icon: '/steps-icon-192.png',
     badge: '/steps-icon-192.png',
     data: a,
     actions: (a.o || []).slice(0, 2).map((o, k) => ({ action: 'o' + k, title: o })),
-  }));
+  })).then(() => put('lastShown', Date.now()), err => put('lastShown', 'failed: ' + err.message)));
 });
 
 
