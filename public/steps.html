@@ -400,10 +400,15 @@ let ASKS=[];
 function parseAsk(c,i){const m=/^\/ask\s+(.+)/.exec((c.body||'').split('\n')[0].trim());if(!m)return null; // a /tell needs no answer
   const [q,...o]=m[1].split('|').map(x=>x.trim()).filter(Boolean);return {i:i.number,c:c.id,q,o:o.length?o:['Yes','No'],t:i.title}}
 const answerBody=(a,choice)=>`**Answer:** ${choice}\n\n<sub>To “${a.q}” · ask ${a.c}</sub>`;
-async function buildTasks(){ASKS=[];
-  let all=[];for(let p=1;;p++){const b=await gh(`repos/${REPO}/issues?state=all&per_page=100&page=${p}`);all=all.concat(b.filter(i=>!i.pull_request));if(b.length<100)break}
-  const mine=all; // every issue: the page is behind sign-in, so nothing is filtered out
-  return Promise.all(mine.map(async i=>{
+// Issues updated since `since` (all of them when empty); `since` moves to the newest updated_at seen.
+let since='';
+async function fetchIssues(from){
+  let all=[];for(let p=1;;p++){const b=await gh(`repos/${REPO}/issues?state=all&per_page=100&page=${p}${from?'&since='+from:''}`);all=all.concat(b.filter(i=>!i.pull_request));if(b.length<100)break}
+  for(const i of all)if(i.updated_at>since)since=i.updated_at;
+  return all;
+}
+const buildTasks=async list=>(await Promise.all(list.map(buildTask))).map(x=>({...x,needs:(x.needs||[]).map(String)}));
+async function buildTask(i){
     const body=i.body||'',labels=new Set(i.labels.map(l=>l.name.toLowerCase()));
     const needs=((await gh(`repos/${REPO}/issues/${i.number}/dependencies/blocked_by`,1))||[]).map(d=>String(d.number));
     const nl=body.match(/^\s*Needs:\s*(.+)$/im);if(nl)for(const [,n] of nl[1].matchAll(/#(\d+)/g))if(!needs.includes(n))needs.push(n);
@@ -431,10 +436,9 @@ async function buildTasks(){ASKS=[];
     const note=body.split(/\n\s*\n/).map(p=>p.trim()).find(p=>p&&!/^\s*(Needs|Due|Done|Next|Source):|^Target date is a guess|^- \[/i.test(p));
     if(note)t.n=note.length<=200?note:note.slice(0,200).replace(/\s+\S*$/,'')+'…';
     if(i.comments){const cs=(await gh(`repos/${REPO}/issues/${i.number}/comments?per_page=100`,1))||[];
-      cs.forEach(c=>{const a=parseAsk(c,i);if(a){a.done=cs.some(x=>x.body.includes('ask '+c.id));ASKS.push(a)}});
+      cs.forEach(c=>{const a=parseAsk(c,i);if(a){a.done=cs.some(x=>x.body.includes('ask '+c.id));(t.asks||=[]).push(a)}});
       t.c=cs.slice(-3).map(c=>({who:NAMES[c.user.login.toLowerCase()]||c.user.login,at:c.created_at.slice(0,10),b:c.body.slice(0,300)}))}
     return t;
-  }));
 }
 const gate=msg=>{$('gate').hidden=false;$('gbtn').hidden=false;$('gcode').hidden=true;$('gmsg').textContent=msg||''};
 let loading=false;
@@ -444,9 +448,9 @@ async function loadTasks(){
   if(!ALLT?.length&&token)$('spin').hidden=false;
   try{
     if(!ME){const u=await gh('user');ME=u.login.toLowerCase();try{localStorage.setItem('steps-me',ME)}catch(_){}}
-    const [j,away]=await Promise.all([buildTasks(),gh(`repos/${REPO}/contents/wedding/away.json`,1)]);
+    since='';const [j,away]=await Promise.all([fetchIssues('').then(buildTasks),gh(`repos/${REPO}/contents/wedding/away.json`,1)]);
     if(away?.content){try{AWAY=JSON.parse(decodeURIComponent(escape(atob(away.content.replace(/\s/g,'')))))}catch(_){}}
-    ALLT=j.map(x=>({...x,id:String(x.id),needs:(x.needs||[]).map(String)}));$('gate').hidden=true;render();
+    ALLT=j;ASKS=ALLT.flatMap(t=>t.asks||[]);$('gate').hidden=true;render();
     $('foot').innerHTML='Live from GitHub Issues. <button id="signout">Sign out</button>'+(pushOn()?'':' · <button id="pushon">Get questions on this phone</button>');
     showAsks();kvSet('token',token);
   }catch(e){
@@ -551,7 +555,7 @@ function openAsk(id){
 async function sendAnswer(id,k){
   const a=ASKS.find(x=>`${x.i}-${x.c}`===id);if(!a||a.done)return;
   $('sheet').querySelectorAll('[data-ans]').forEach(b=>b.disabled=true);
-  try{await gh(`repos/${REPO}/issues/${a.i}/comments`,0,{method:'POST',body:JSON.stringify({body:answerBody(a,a.o[k])})});a.done=true;close();showAsks();loadTasks()}
+  try{await gh(`repos/${REPO}/issues/${a.i}/comments`,0,{method:'POST',body:JSON.stringify({body:answerBody(a,a.o[k])})});a.done=true;close();showAsks();update()}
   catch(err){$('sheet').insertAdjacentHTML('beforeend',`<p>Couldn’t send: ${esc(err.message)}</p>`)}
 }
 // Cheap change check: the most recently updated issue, asked with its ETag. GitHub answers 304 when nothing
@@ -563,7 +567,17 @@ async function changed(){
   etag=r.headers.get('ETag')||'';const [i]=await r.json();const now=i?i.number+'@'+i.updated_at:'';
   const was=stamp;stamp=now;return !!was&&was!==now;
 }
-async function check(){if(!document.hidden&&!sel&&token&&!loading&&await changed())loadTasks()}
+// Only the issues that changed are fetched and rebuilt, then swapped in place; an open task stays open.
+async function update(){
+  loading=true;
+  try{
+    const fresh=await buildTasks(await fetchIssues(since));if(!fresh.length)return;
+    for(const t of fresh){const k=ALLT.findIndex(x=>x.id===t.id);if(k<0)ALLT.push(t);else ALLT[k]=t}
+    ASKS=ALLT.flatMap(t=>t.asks||[]);render();showAsks();
+    if(sel&&byId[sel]){const sh=$('sheet'),y=sh.scrollTop;open(sel);sh.scrollTop=y}
+  }catch(_){}finally{loading=false}
+}
+async function check(){if(!document.hidden&&token&&!loading&&ALLT?.length&&await changed())update()}
 loadTasks().then(()=>token&&changed());
 document.addEventListener('visibilitychange',check);setInterval(check,60000);
 }
