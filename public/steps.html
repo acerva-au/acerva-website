@@ -99,6 +99,28 @@ h1{font-family:Shrikhand,Georgia,serif;font-weight:400;font-size:clamp(30px,7vw,
 .whos{display:flex;gap:6px;margin-top:4px}
 .whos button{all:unset;cursor:pointer;padding:7px 14px;border-radius:99px;font-size:14px;background:color-mix(in srgb,var(--sage) 16%,transparent);color:var(--ink)}
 .whos button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pages{display:flex;gap:4px;padding:3px;border-radius:99px;background:color-mix(in srgb,var(--sage) 18%,transparent)}
+.pages button{all:unset;cursor:pointer;padding:6px 16px;border-radius:99px;font-weight:700;font-size:14px;color:var(--soft)}
+.pages button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px var(--shadow)}
+body.on-songs #filt,body.on-songs #stats,body.on-songs #tyf,body.on-songs #asks,body.on-songs #tl{display:none!important}
+.songs a{color:inherit}
+.songs{max-width:640px;margin:8px auto 0;padding:0 16px 90px}
+.songs details{background:var(--card);border-radius:18px;margin:12px 0;box-shadow:0 2px 10px var(--shadow)}
+.songs summary{cursor:pointer;list-style:none;padding:14px 16px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.songs summary::-webkit-details-marker{display:none}
+.songs summary b{font-size:17px}
+.songs summary .tm{color:var(--soft);font-size:14px}
+.songs summary .ct{margin-left:auto;font-size:13px;font-weight:700;color:var(--blushD)}
+.songs .nt{margin:-6px 16px 8px;font-size:13px;color:var(--soft)}
+.songs ol{list-style:none;margin:0;padding:0 12px 12px}
+.songs li{display:grid;grid-template-columns:44px 1fr 1fr;gap:6px;align-items:center;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--sage) 22%,transparent)}
+.songs li .n{font-size:12px;color:var(--soft);font-weight:700}
+.songs input{font:inherit;font-size:15px;min-width:0;padding:8px 10px;border-radius:10px;border:1.5px solid color-mix(in srgb,var(--sage) 40%,transparent);background:var(--bg);color:var(--ink)}
+.songs input:focus{outline:none;border-color:var(--blushD)}
+.songs .more{all:unset;cursor:pointer;display:block;margin:0 16px 14px;font-size:13px;color:var(--soft);text-decoration:underline}
+.savebar{position:fixed;left:50%;bottom:16px;translate:-50% 0;z-index:9}
+.savebar button{all:unset;cursor:pointer;padding:12px 26px;border-radius:99px;font-weight:700;background:var(--blushD);color:#fff;box-shadow:0 4px 14px var(--shadow)}
+.savebar button:disabled{background:var(--sage);cursor:default}
 .draft{margin:14px 0 0}
 .draft pre{margin:4px 0 0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--ink) 6%,transparent);font:14px/1.4 inherit;font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto}
 .draft .row{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
@@ -163,11 +185,13 @@ textarea:focus-visible{outline:3px solid var(--blushD);outline-offset:1px}
 <body>
 <header>
   <h1>Stepping stones</h1>
+  <nav class="pages" id="pages" hidden><button data-page="steps" aria-pressed="true">Steps</button><button data-page="songs" aria-pressed="false">Songs</button></nav>
   <div class="filt" id="filt" role="group" aria-label="Show" hidden><button data-v="all" aria-pressed="true">All</button><button data-v="wedding" aria-pressed="false">Wedding</button><button data-v="other" aria-pressed="false">Other</button></div>
   <ul class="stats" id="stats"></ul>
   <div class="tyf" id="tyf" role="group" aria-label="How"></div>
 </header>
 <div class="asks" id="asks"></div>
+<section class="songs" id="songs" hidden></section>
 <main class="tl" id="tl"><svg id="lines" aria-hidden="true"></svg><div id="grid"></div><div id="stones"></div></main>
 <div class="gate" id="gate" hidden><h2>Stepping stones</h2><button class="btn" id="gbtn">Sign in with GitHub</button>
 <div id="gcode" hidden><p>Enter this code on GitHub</p><div class="code" id="gcodev"></div><a class="btn" id="glink" target="_blank" rel="noopener">Open GitHub</a></div><p id="gmsg"></p><p class="foot inst"></p></div>
@@ -433,6 +457,7 @@ async function buildTask(i){
     // Ready-to-send drafts: a fenced code block, or a quoted (> ) run of three lines or more.
     const dr=[];
     for(const m of body.matchAll(/```[^\n]*\n([\s\S]*?)```|((?:^>.*(?:\n|$)){3,})/gm)){
+      if(m[0].startsWith('```json'))continue; // data, such as the song slots, not a draft
       let txt=m[1]??m[2].replace(/^> ?/gm,'');txt=txt.trim();if(!txt)continue;
       const before=body.slice(0,m.index),head=[...before.matchAll(/^(?:#{2,4}\s+(.+)|\*\*(.+)\*\*\s*)$/gm)].pop();
       const to=(before.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)||[])[0];
@@ -440,6 +465,7 @@ async function buildTask(i){
       dr.push({l:head?(head[1]||head[2]).replace(/[*_`]/g,'').trim():'Draft',to,s:sj?sj[1].trim():'',b:sj?txt.slice(sj[0].length):txt});
     }
     if(dr.length)t.drafts=dr;
+    const sg=body.match(SONGS_RE);if(sg){try{t.songs=JSON.parse(sg[1])}catch(_){}}
     const note=body.split(/\n\s*\n/).map(p=>p.trim()).find(p=>p&&!/^\s*(Needs|Due|Done|Next|Source):|^Target date is a guess|^- \[/i.test(p));
     if(note)t.n=note.length<=200?note:note.slice(0,200).replace(/\s+\S*$/,'')+'…';
     if(i.comments){const cs=(await gh(`repos/${REPO}/issues/${i.number}/comments?per_page=100`,1))||[];
@@ -457,7 +483,7 @@ async function loadTasks(){
     if(!ME){const u=await gh('user');ME=u.login.toLowerCase();try{localStorage.setItem('steps-me',ME)}catch(_){}}
     since='';const [j,away]=await Promise.all([fetchIssues('').then(buildTasks),gh(`repos/${REPO}/contents/wedding/away.json`,1)]);
     if(away?.content){try{AWAY=JSON.parse(decodeURIComponent(escape(atob(away.content.replace(/\s/g,'')))))}catch(_){}}
-    ALLT=j;ASKS=ALLT.flatMap(t=>t.asks||[]);$('gate').hidden=true;render();
+    ALLT=j;ASKS=ALLT.flatMap(t=>t.asks||[]);$('gate').hidden=true;render();showPages();if(!loadTasks.once){loadTasks.once=1;try{if(localStorage.getItem('steps-page')==='songs'&&songTask())setPage('songs')}catch(_){}}else if(page==='songs')renderSongs();
     foot();pushSeen();
     showAsks();kvSet('token',token);
   }catch(e){
@@ -532,7 +558,7 @@ document.addEventListener('click',async e=>{
 showInstall();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/steps-sw.js',{scope:'/steps'}).catch(()=>{});
 // Bump with every change, here and in steps-sw.js: the bottom line shows which version this phone runs.
-const VERSION=16;
+const VERSION=17;
 const foot=()=>$('foot').innerHTML='Live from GitHub Issues. <button id="signout">Sign out</button> · '+(pushOn()?'<button id="pushtest">Test a notification</button>':'<button id="pushon">Get questions on this phone</button>');
 const kvGet=k=>kvDb().then(d=>new Promise(res=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})).catch(()=>null);
 // Last push this phone received and showed, from the service worker; shown under the footer while pushes are being tried out.
@@ -600,6 +626,56 @@ async function sendAnswer(id,k){
   try{await gh(`repos/${REPO}/issues/${a.i}/comments`,0,{method:'POST',body:JSON.stringify({body:answerBody(a,a.o[k])})});a.done=true;close();showAsks();update()}
   catch(err){$('sheet').insertAdjacentHTML('beforeend',`<p>Couldn’t send: ${esc(err.message)}</p>`)}
 }
+// ---- Songs page. The slots live as JSON between <!-- songs --> markers in one issue (#3); this page shows them
+// and writes them back. Saving re-reads the issue first and only overwrites the slots typed in here, so two
+// phones saving different slots don't undo each other.
+const SONGS_RE=/<!-- songs -->\s*```json\s*([\s\S]*?)```\s*<!-- \/songs -->/;
+let page='steps',SONG=null,songIssue=null,dirty={};
+const songTask=()=>ALLT?.find(t=>t.songs);
+function showPages(){const t=songTask();$('pages').hidden=!t;if(!t&&page==='songs')setPage('steps')}
+function setPage(p){page=p;document.body.classList.toggle('on-songs',p==='songs');$('songs').hidden=p!=='songs';
+  $('pages').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.page===p));
+  try{localStorage.setItem('steps-page',p)}catch(_){}if(p==='songs')renderSongs()}
+$('pages').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b)setPage(b.dataset.page)});
+const filled=x=>!!(x.song||'').trim();
+function renderSongs(force){
+  const t=songTask();if(!t)return;if(Object.keys(dirty).length&&!force&&SONG)return;
+  SONG=JSON.parse(JSON.stringify(t.songs));songIssue=t.id;
+  const open=new Set([...$('songs').querySelectorAll('details[open]')].map(d=>d.dataset.seg));
+  const total=SONG.segments.reduce((n,g)=>n+g.slots.length,0),done=SONG.segments.reduce((n,g)=>n+g.slots.filter(filled).length,0);
+  $('songs').innerHTML=`<p class="nt" style="text-align:center;margin:4px 0">${done} of ${total} songs picked · saved to <a href="${esc(t.url)}" target="_blank" rel="noopener">#${esc(t.id)}</a></p>`+
+   SONG.segments.map((g,gi)=>{const f=g.slots.filter(filled).length;
+    return `<details data-seg="${esc(g.id)}"${open.has(g.id)?' open':''}><summary><b>${esc(g.name)}</b><span class="tm">${esc(g.time)}</span><span class="ct">${f}/${g.slots.length}</span></summary>
+     ${g.note?`<p class="nt">${esc(g.note)}</p>`:''}<ol data-g="${gi}">${slotRows(g,gi,false)}</ol>${g.slots.length>f+1?`<button class="more" data-more="${gi}">Show all ${g.slots.length} slots</button>`:''}</details>`}).join('')+
+   '<div class="savebar"><button id="songsave" disabled>Saved</button></div>';
+}
+// Filled slots plus the first empty one, unless "show all": 80 empty rows is a wall.
+function slotRows(g,gi,all){let firstEmpty=true;
+  return g.slots.map((x,si)=>{if(!all&&!filled(x)){if(!firstEmpty)return'';firstEmpty=false}
+    return `<li><span class="n">${esc(g.id)}${si+1}</span><input data-k="${gi}.${si}.song" value="${esc(x.song||'')}" placeholder="Song" aria-label="${esc(g.id)}${si+1} song"><input data-k="${gi}.${si}.artist" value="${esc(x.artist||'')}" placeholder="Artist" aria-label="${esc(g.id)}${si+1} artist"></li>`}).join('')}
+$('songs').addEventListener('click',e=>{const m=e.target.closest('[data-more]');if(!m)return;const gi=+m.dataset.more;
+  m.previousElementSibling.innerHTML=slotRows(SONG.segments[gi],gi,true);m.remove()});
+$('songs').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const [gi,si,f]=k.split('.');
+  const x=SONG.segments[gi].slots[si]=SONG.segments[gi].slots[si]||{};x[f]=e.target.value;dirty[k]=e.target.value;
+  const b=$('songsave');b.disabled=false;b.textContent='Save';
+  // typing in the last visible empty row opens the next one
+  const li=e.target.closest('li'),ol=li.parentElement;
+  if(!li.nextElementSibling&&f==='song'&&e.target.value.trim()&&+si+1<SONG.segments[gi].slots.length&&!ol.querySelector(`[data-k="${gi}.${+si+1}.song"]`)){
+    const g=SONG.segments[gi],n=+si+1;ol.insertAdjacentHTML('beforeend',`<li><span class="n">${esc(g.id)}${n+1}</span><input data-k="${gi}.${n}.song" placeholder="Song"><input data-k="${gi}.${n}.artist" placeholder="Artist"></li>`)}
+});
+$('songs').addEventListener('click',async e=>{if(e.target.id!=='songsave')return;const b=e.target;b.disabled=true;b.textContent='Saving…';
+  try{
+    const i=await gh(`repos/${REPO}/issues/${songIssue}`);const m=(i.body||'').match(SONGS_RE);if(!m)throw new Error('the song slots are missing from #'+songIssue);
+    const cur=JSON.parse(m[1]);
+    for(const [k,v] of Object.entries(dirty)){const [gi,si,f]=k.split('.');const g=cur.segments[gi];if(!g||+si>=g.slots.length)continue;
+      const x={...g.slots[si]};if(v.trim())x[f]=v.trim();else delete x[f];g.slots[si]=x}
+    const js='{"segments":[\n'+cur.segments.map(g=>JSON.stringify(g)).join(',\n')+'\n]}';
+    const body=i.body.replace(SONGS_RE,()=>'<!-- songs -->\n```json\n'+js+'\n```\n<!-- /songs -->');
+    await gh(`repos/${REPO}/issues/${songIssue}`,0,{method:'PATCH',body:JSON.stringify({body})});
+    dirty={};const t=songTask();if(t)t.songs=cur;renderSongs(true);$('songsave').textContent='Saved ✓';
+  }catch(err){b.disabled=false;b.textContent='Couldn’t save. Try again';}
+});
+addEventListener('beforeunload',e=>{if(Object.keys(dirty).length)e.preventDefault()});
 // Cheap change check: the most recently updated issue, asked with its ETag. GitHub answers 304 when nothing
 // has changed, and a 304 doesn't count against the rate limit; only a change triggers the full reload.
 let etag='',stamp='';
@@ -615,7 +691,7 @@ async function update(){
   try{
     const fresh=await buildTasks(await fetchIssues(since));if(!fresh.length)return;
     for(const t of fresh){const k=ALLT.findIndex(x=>x.id===t.id);if(k<0)ALLT.push(t);else ALLT[k]=t}
-    ASKS=ALLT.flatMap(t=>t.asks||[]);render();showAsks();
+    ASKS=ALLT.flatMap(t=>t.asks||[]);render();showAsks();showPages();if(page==='songs')renderSongs();
     if(sel&&byId[sel]){const sh=$('sheet'),y=sh.scrollTop;open(sel);sh.scrollTop=y}
   }catch(_){}finally{loading=false}
 }
