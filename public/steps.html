@@ -113,7 +113,9 @@ body.on-songs #filt,body.on-songs #stats,body.on-songs #tyf,body.on-songs #asks,
 .songs summary .ct{margin-left:auto;font-size:13px;font-weight:700;color:var(--blushD)}
 .songs .nt{margin:-6px 16px 8px;font-size:13px;color:var(--soft)}
 .songs ol{list-style:none;margin:0;padding:0 12px 12px}
-.songs li{display:grid;grid-template-columns:44px 1fr 1fr;gap:6px;align-items:center;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--sage) 22%,transparent)}
+.songs li .h{cursor:grab;touch-action:none;user-select:none;font-size:18px;color:var(--soft);text-align:center;padding:8px 0}
+.songs li.dragging{background:color-mix(in srgb,var(--blush) 25%,transparent);border-radius:10px}
+.songs li{display:grid;grid-template-columns:22px 36px 1fr 1fr;gap:6px;align-items:center;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--sage) 22%,transparent)}
 .songs li .n{font-size:12px;color:var(--soft);font-weight:700}
 .songs input{font:inherit;font-size:15px;min-width:0;padding:8px 10px;border-radius:10px;border:1.5px solid color-mix(in srgb,var(--sage) 40%,transparent);background:var(--bg);color:var(--ink)}
 .songs input:focus{outline:none;border-color:var(--blushD)}
@@ -558,7 +560,7 @@ document.addEventListener('click',async e=>{
 showInstall();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/steps-sw.js',{scope:'/steps'}).catch(()=>{});
 // Bump with every change, here and in steps-sw.js: the bottom line shows which version this phone runs.
-const VERSION=17;
+const VERSION=18;
 const foot=()=>$('foot').innerHTML='Live from GitHub Issues. <button id="signout">Sign out</button> · '+(pushOn()?'<button id="pushtest">Test a notification</button>':'<button id="pushon">Get questions on this phone</button>');
 const kvGet=k=>kvDb().then(d=>new Promise(res=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})).catch(()=>null);
 // Last push this phone received and showed, from the service worker; shown under the footer while pushes are being tried out.
@@ -630,7 +632,7 @@ async function sendAnswer(id,k){
 // and writes them back. Saving re-reads the issue first and only overwrites the slots typed in here, so two
 // phones saving different slots don't undo each other.
 const SONGS_RE=/<!-- songs -->\s*```json\s*([\s\S]*?)```\s*<!-- \/songs -->/;
-let page='steps',SONG=null,songIssue=null,dirty={};
+let page='steps',SONG=null,songIssue=null,dirty={},moved=new Set(),allSeg=new Set();
 const songTask=()=>ALLT?.find(t=>t.songs);
 function showPages(){const t=songTask();$('pages').hidden=!t;if(!t&&page==='songs')setPage('steps')}
 function setPage(p){page=p;document.body.classList.toggle('on-songs',p==='songs');$('songs').hidden=p!=='songs';
@@ -639,43 +641,60 @@ function setPage(p){page=p;document.body.classList.toggle('on-songs',p==='songs'
 $('pages').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b)setPage(b.dataset.page)});
 const filled=x=>!!(x.song||'').trim();
 function renderSongs(force){
-  const t=songTask();if(!t)return;if(Object.keys(dirty).length&&!force&&SONG)return;
+  const t=songTask();if(!t)return;if((Object.keys(dirty).length||moved.size)&&!force&&SONG)return;
   SONG=JSON.parse(JSON.stringify(t.songs));songIssue=t.id;
   const open=new Set([...$('songs').querySelectorAll('details[open]')].map(d=>d.dataset.seg));
   const total=SONG.segments.reduce((n,g)=>n+g.slots.length,0),done=SONG.segments.reduce((n,g)=>n+g.slots.filter(filled).length,0);
   $('songs').innerHTML=`<p class="nt" style="text-align:center;margin:4px 0">${done} of ${total} songs picked · saved to <a href="${esc(t.url)}" target="_blank" rel="noopener">#${esc(t.id)}</a></p>`+
    SONG.segments.map((g,gi)=>{const f=g.slots.filter(filled).length;
     return `<details data-seg="${esc(g.id)}"${open.has(g.id)?' open':''}><summary><b>${esc(g.name)}</b><span class="tm">${esc(g.time)}</span><span class="ct">${f}/${g.slots.length}</span></summary>
-     ${g.note?`<p class="nt">${esc(g.note)}</p>`:''}<ol data-g="${gi}">${slotRows(g,gi,false)}</ol>${g.slots.length>f+1?`<button class="more" data-more="${gi}">Show all ${g.slots.length} slots</button>`:''}</details>`}).join('')+
+     ${g.note?`<p class="nt">${esc(g.note)}</p>`:''}<ol data-g="${gi}">${slotRows(g,gi,allSeg.has(gi))}</ol>${g.slots.length>f+1&&!allSeg.has(gi)?`<button class="more" data-more="${gi}">Show all ${g.slots.length} slots</button>`:''}</details>`}).join('')+
    '<div class="savebar"><button id="songsave" disabled>Saved</button></div>';
 }
 // Filled slots plus the first empty one, unless "show all": 80 empty rows is a wall.
 function slotRows(g,gi,all){let firstEmpty=true;
   return g.slots.map((x,si)=>{if(!all&&!filled(x)){if(!firstEmpty)return'';firstEmpty=false}
-    return `<li><span class="n">${esc(g.id)}${si+1}</span><input data-k="${gi}.${si}.song" value="${esc(x.song||'')}" placeholder="Song" aria-label="${esc(g.id)}${si+1} song"><input data-k="${gi}.${si}.artist" value="${esc(x.artist||'')}" placeholder="Artist" aria-label="${esc(g.id)}${si+1} artist"></li>`}).join('')}
+    return `<li data-si="${si}"><span class="h" aria-label="Drag to reorder">⠿</span><span class="n">${esc(g.id)}${si+1}</span><input data-k="${gi}.${si}.song" value="${esc(x.song||'')}" placeholder="Song" aria-label="${esc(g.id)}${si+1} song"><input data-k="${gi}.${si}.artist" value="${esc(x.artist||'')}" placeholder="Artist" aria-label="${esc(g.id)}${si+1} artist"></li>`}).join('')}
 $('songs').addEventListener('click',e=>{const m=e.target.closest('[data-more]');if(!m)return;const gi=+m.dataset.more;
-  m.previousElementSibling.innerHTML=slotRows(SONG.segments[gi],gi,true);m.remove()});
+  allSeg.add(gi);m.previousElementSibling.innerHTML=slotRows(SONG.segments[gi],gi,true);m.remove()});
 $('songs').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const [gi,si,f]=k.split('.');
   const x=SONG.segments[gi].slots[si]=SONG.segments[gi].slots[si]||{};x[f]=e.target.value;dirty[k]=e.target.value;
   const b=$('songsave');b.disabled=false;b.textContent='Save';
+  const ct=e.target.closest('details').querySelector('.ct'),g=SONG.segments[gi];ct.textContent=`${g.slots.filter(filled).length}/${g.slots.length}`;
   // typing in the last visible empty row opens the next one
   const li=e.target.closest('li'),ol=li.parentElement;
   if(!li.nextElementSibling&&f==='song'&&e.target.value.trim()&&+si+1<SONG.segments[gi].slots.length&&!ol.querySelector(`[data-k="${gi}.${+si+1}.song"]`)){
-    const g=SONG.segments[gi],n=+si+1;ol.insertAdjacentHTML('beforeend',`<li><span class="n">${esc(g.id)}${n+1}</span><input data-k="${gi}.${n}.song" placeholder="Song"><input data-k="${gi}.${n}.artist" placeholder="Artist"></li>`)}
+    const g=SONG.segments[gi],n=+si+1;ol.insertAdjacentHTML('beforeend',`<li data-si="${n}"><span class="h" aria-label="Drag to reorder">⠿</span><span class="n">${esc(g.id)}${n+1}</span><input data-k="${gi}.${n}.song" placeholder="Song"><input data-k="${gi}.${n}.artist" placeholder="Artist"></li>`)}
 });
 $('songs').addEventListener('click',async e=>{if(e.target.id!=='songsave')return;const b=e.target;b.disabled=true;b.textContent='Saving…';
   try{
     const i=await gh(`repos/${REPO}/issues/${songIssue}`);const m=(i.body||'').match(SONGS_RE);if(!m)throw new Error('the song slots are missing from #'+songIssue);
     const cur=JSON.parse(m[1]);
-    for(const [k,v] of Object.entries(dirty)){const [gi,si,f]=k.split('.');const g=cur.segments[gi];if(!g||+si>=g.slots.length)continue;
+    // A reordered segment is saved whole, as it is on this phone; elsewhere only the slots typed in.
+    for(const gi of moved)if(cur.segments[gi])cur.segments[gi].slots=SONG.segments[gi].slots.map(x=>({...x}));
+    for(const [k,v] of Object.entries(dirty)){const [gi,si,f]=k.split('.');const g=cur.segments[gi];if(!g||moved.has(+gi)||+si>=g.slots.length)continue;
       const x={...g.slots[si]};if(v.trim())x[f]=v.trim();else delete x[f];g.slots[si]=x}
     const js='{"segments":[\n'+cur.segments.map(g=>JSON.stringify(g)).join(',\n')+'\n]}';
     const body=i.body.replace(SONGS_RE,()=>'<!-- songs -->\n```json\n'+js+'\n```\n<!-- /songs -->');
     await gh(`repos/${REPO}/issues/${songIssue}`,0,{method:'PATCH',body:JSON.stringify({body})});
-    dirty={};const t=songTask();if(t)t.songs=cur;renderSongs(true);$('songsave').textContent='Saved ✓';
+    dirty={};moved.clear();const t=songTask();if(t)t.songs=cur;renderSongs(true);$('songsave').textContent='Saved ✓';
   }catch(err){b.disabled=false;b.textContent='Couldn’t save. Try again';}
 });
-addEventListener('beforeunload',e=>{if(Object.keys(dirty).length)e.preventDefault()});
+addEventListener('beforeunload',e=>{if(Object.keys(dirty).length||moved.size)e.preventDefault()});
+// Drag a row by its handle; works with touch. Dropping writes the new order into SONG and renumbers the rows.
+let drag=null;
+$('songs').addEventListener('pointerdown',e=>{const h=e.target.closest('.h');if(!h)return;e.preventDefault();
+  const li=h.closest('li');drag={li,ol:li.parentElement};li.classList.add('dragging');h.setPointerCapture(e.pointerId)});
+$('songs').addEventListener('pointermove',e=>{if(!drag)return;const {li,ol}=drag;
+  const over=[...ol.children].find(x=>x!==li&&(r=>e.clientY>r.top&&e.clientY<r.bottom)(x.getBoundingClientRect()));
+  if(over){const r=over.getBoundingClientRect();ol.insertBefore(li,e.clientY<r.top+r.height/2?over:over.nextSibling)}});
+const endDrag=()=>{if(!drag)return;const {li,ol}=drag;drag=null;li.classList.remove('dragging');
+  const gi=+ol.dataset.g,g=SONG.segments[gi],order=[...ol.children].map(x=>+x.dataset.si);
+  if(order.every((v,i)=>v===i))return;
+  const rest=g.slots.map((_,i)=>i).filter(i=>!order.includes(i));g.slots=[...order,...rest].map(i=>g.slots[i]||{});
+  for(const k of Object.keys(dirty))if(k.startsWith(gi+'.'))delete dirty[k];moved.add(gi);
+  ol.innerHTML=slotRows(g,gi,allSeg.has(gi));const b=$('songsave');b.disabled=false;b.textContent='Save'};
+$('songs').addEventListener('pointerup',endDrag);$('songs').addEventListener('pointercancel',endDrag);
 // Cheap change check: the most recently updated issue, asked with its ETag. GitHub answers 304 when nothing
 // has changed, and a 304 doesn't count against the rate limit; only a change triggers the full reload.
 let etag='',stamp='';
