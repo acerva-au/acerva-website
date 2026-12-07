@@ -461,7 +461,7 @@ async function loadTasks(){
     foot();pushSeen();
     showAsks();kvSet('token',token);
   }catch(e){
-    if(e.signin){try{localStorage.removeItem(TK)}catch(_){}token='';gate()}
+    if(e.signin){try{localStorage.removeItem(TK)}catch(_){}token='';kvSet('token','');gate('GitHub no longer accepts this phone’s sign-in. Sign in again.')}
     else if(e.status===404)gate('That GitHub account can’t see the wedding issues.');
     else $('foot').textContent='Couldn’t reach GitHub. Pull down to try again.';
   }finally{loading=false;$('spin').hidden=true}
@@ -532,7 +532,7 @@ document.addEventListener('click',async e=>{
 showInstall();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/steps-sw.js',{scope:'/steps'}).catch(()=>{});
 // Bump with every change, here and in steps-sw.js: the bottom line shows which version this phone runs.
-const VERSION=15;
+const VERSION=16;
 const foot=()=>$('foot').innerHTML='Live from GitHub Issues. <button id="signout">Sign out</button> · '+(pushOn()?'<button id="pushtest">Test a notification</button>':'<button id="pushon">Get questions on this phone</button>');
 const kvGet=k=>kvDb().then(d=>new Promise(res=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})).catch(()=>null);
 // Last push this phone received and showed, from the service worker; shown under the footer while pushes are being tried out.
@@ -620,7 +620,11 @@ async function update(){
   }catch(_){}finally{loading=false}
 }
 async function check(){if(!document.hidden&&token&&!loading&&ALLT?.length&&await changed())update()}
-const loaded=loadTasks();loaded.then(()=>token&&changed());
+// The token lives in localStorage and, for the service worker, IndexedDB. If the phone has cleared one, the other
+// brings it back; persistent storage asks the browser not to clear either when space runs low.
+navigator.storage?.persist?.().catch(()=>{});
+const loaded=(token?Promise.resolve():kvGet('token').then(t=>{if(t){token=t;try{localStorage.setItem(TK,t)}catch(_){}}})).then(loadTasks);
+loaded.then(()=>token&&changed());
 document.addEventListener('visibilitychange',check);setInterval(check,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('signout')){foot();pushSeen()}});
 }
